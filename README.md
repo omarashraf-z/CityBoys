@@ -1,0 +1,56 @@
+# City Boys — website
+
+Static copy of the City Boys site (originally at cityyboys.com, built with Astro by Webicco).
+No build step: it's plain HTML, CSS and JavaScript, so any static host can serve it as-is.
+
+## Structure
+
+```
+index.html              the whole page (all sections and text)
+assets/css/style.css    styles
+assets/js/              page scripts (ES modules)
+  main.js               smooth scroll (Lenis) + page setup
+  site-head.js          header, nav, contrast toggle
+  waves.js              animated line waves in the hero
+  hero.js about.js work.js work-item.js cta.js separator.js scrollbar.js
+  project-detail.js     the Gigs pop-up with extra photos
+  contact-form.js       "Let's Work" form (sends through EmailJS)
+  gsap.js scroll-trigger.js ticker.js emitter.js   animation libraries
+assets/fonts/           Bigger Display, PP Editorial New, PP Fraktion Mono
+assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
+```
+
+## Editing
+
+- **Text** (about, team list, footer): edit `index.html`.
+- **Gig projects**: each project is an `<a-work>` element in `index.html` with a `data-project`
+  attribute holding its caption, description, main photo and `extraImages` (paths like `assets/images/7.jpg`).
+- **Photos**: replace files in `assets/images/` (keep the same names, or update the paths in `index.html`).
+- **Colors / fonts**: `assets/css/style.css`.
+- The JavaScript files are the original minified build output, so they're harder to edit by hand.
+
+## Running locally
+
+Scripts are ES modules, so open the site through a local server rather than double-clicking the file:
+
+```
+python3 -m http.server 8000
+```
+
+then visit http://localhost:8000.
+
+## Hosting
+
+Works on GitHub Pages (Settings → Pages → deploy from `main`, root folder), Vercel, Netlify, etc.
+All paths are relative, so it also works from a sub-path like `username.github.io/CityBoys/`.
+
+When you move to a new domain, update the `canonical`, `og:url` and `og:image` tags at the top of
+`index.html` (they still point to the old cityboyys.com address).
+
+## Notes
+
+- The fonts are commercial (Pangram Pangram). Check the license allows hosting them before going live.
+- The contact form sends through EmailJS using the original account's service/template IDs in
+  `assets/js/contact-form.js`. If you don't have access to that EmailJS account, swap in your own IDs.
+- The "Who We Are" items reference a star mask image at `assets/css/images/asset-star.svg`, which was
+  also missing on the original site; it's left that way so the look matches.
