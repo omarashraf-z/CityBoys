@@ -15,7 +15,8 @@ assets/js/              page scripts (ES modules)
   about-walls.js        About section: the building walls (windows) on both sides of the card
   gigs-facade.js        Gigs section: the building facade and the big window whose panes swing open
   gigs-room.js          Gigs section: the round 3D gallery room behind that window (canvas)
-  hero.js about.js work.js work-item.js cta.js separator.js scrollbar.js
+  storefront.js         "Let's Work" section: the studio shopfront at street level; its door opens the contact form
+  hero.js about.js work.js work-item.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
   contact-form.js       "Let's Work" form (sends through EmailJS)
   gsap.js scroll-trigger.js ticker.js emitter.js   animation libraries
@@ -42,6 +43,9 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   how long it pauses at each print): the `CONFIG` object at the top of `assets/js/gigs-room.js`.
   The furniture is built slice by slice in `buildScene()` in the same file. The prints are the
   `<a-work>` projects in `index.html`, in order; clicking the lit one opens that project.
+- **"Let's Work" shopfront** (sign, neon text, email plate, door): the `.sf` markup near the end of
+  `index.html` and the `.sf` rules at the end of `style.css`. The upper-floor windows and the door's
+  timing are in the `CONFIG` object at the top of `assets/js/storefront.js`.
 - The JavaScript files are the original minified build output, so they're harder to edit by hand.
 
 ## Running locally
