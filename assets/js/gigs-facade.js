@@ -2,9 +2,11 @@
  * Gigs section: the building facade.
  *
  * The Gigs section opens on a full-screen panel with one tall window in the middle, and
- * scrolling zooms through that window (assets/js/work.js). This draws the panel as the
- * front of a building: rows of detailed windows (frames, mullions, sills; some lit with
- * curtains, blinds or a lamp), floor lines, and a framed main window with a sill.
+ * scrolling zooms through that window (assets/js/work.js) into the room behind it
+ * (gigs-room.js). This draws the panel as the front of a building: rows of detailed
+ * windows (frames, mullions, sills; some lit with curtains, blinds or a lamp), floor
+ * lines, and the main window: a frame, a lintel, a sill and two glazed casements that
+ * swing open into the room as you scroll in.
  *
  * work.js emits "maskupdate" with the panel and window geometry whenever it lays the
  * panel out, and this redraws from it. Colours are CSS variables (.s__facade rules in
@@ -18,6 +20,7 @@ const CONFIG = {
   lit: 0.32,         // share of lit windows
   window: { w: 0.5, h: 0.6, top: 0.2 }, // window size and position inside its cell
   seed: 23,
+  open: { from: 0.08, to: 0.5, angle: 1.75 }, // casements: when they open (share of the zoom in) and how far (radians)
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -32,10 +35,9 @@ function hash(a, b, salt) {
 
 const rect = (x, y, w, h) => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
 const line = (x1, y1, x2, y2) => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
-const pill = (x, y, w, h) => {
-  const c = w / 2;
-  return `M${r1(x)} ${r1(y + c)}A${r1(c)} ${r1(c)} 0 0 1 ${r1(x + w)} ${r1(y + c)}L${r1(x + w)} ${r1(y + h - c)}A${r1(c)} ${r1(c)} 0 0 1 ${r1(x)} ${r1(y + h - c)}Z`;
-};
+const poly = pts => 'M' + pts.map(p => `${r1(p[0])} ${r1(p[1])}`).join('L') + 'Z';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = t => t * t * (3 - 2 * t);
 
 class GigsFacade {
   constructor(section) {
@@ -48,7 +50,7 @@ class GigsFacade {
     this.g = document.createElementNS(NS, 'g');
     this.g.setAttribute('class', 's__facade');
     outer.after(this.g);
-    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'blind', 'lamp', 'mullion', 'mullionLit', 'frame', 'sill', 'mainSill', 'mainFrame'];
+    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'blind', 'lamp', 'mullion', 'mullionLit', 'frame', 'sill', 'mainSill', 'mainLintel', 'mainFrame', 'paneGlass', 'paneShine', 'paneBars', 'pane'];
     this.paths = {};
     for (const n of names) {
       const p = document.createElementNS(NS, 'path');
@@ -56,7 +58,55 @@ class GigsFacade {
       this.g.appendChild(p);
       this.paths[n] = p;
     }
+    this.scene = section.querySelector('.js-scene');
+    this.open = -1;
     section.addEventListener('maskupdate', e => this.draw(e.detail));
+    // swing the casements open with the zoom (work.js sets --state on the scene)
+    this.tick = this.tick.bind(this);
+    new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) this.tick(); }).observe(section);
+  }
+
+  tick() {
+    if (!this.visible) return;
+    const state = clamp(parseFloat(this.scene?.style.getPropertyValue('--state')) || 0, 0, 1);
+    // --state follows the zoom with a steep ease-in; its 4th root is roughly how far in you are
+    const t = smooth(clamp((Math.pow(state, 0.25) - CONFIG.open.from) / (CONFIG.open.to - CONFIG.open.from), 0, 1));
+    if (Math.abs(t - this.open) > 0.001) { this.open = t; this.drawPanes(); }
+    requestAnimationFrame(this.tick);
+  }
+
+  /** The two casements, hinged at the sides of the opening, swinging inwards. */
+  drawPanes() {
+    const o = this.inner;
+    if (!o) return;
+    const angle = this.open * CONFIG.open.angle;
+    const d = { pane: '', paneGlass: '', paneShine: '', paneBars: '' };
+    const hw = o.w / 2;
+    const stile = Math.max(3, Math.min(9, hw * 0.07));
+    for (const side of [-1, 1]) {
+      const hx = side < 0 ? o.x : o.x + o.w;     // hinge edge
+      const w = hw * Math.cos(angle);             // the free edge comes towards the middle…
+      const k = 1 - 0.22 * Math.sin(angle);       // …and shrinks as it moves away from you
+      if (w < 0.5) continue;
+      // a point on the pane: u from the hinge (0) to the free edge (1), v from top (0) to bottom (1)
+      const at = (u, v) => {
+        const x = hx - side * w * u;
+        const inset = (o.h * (1 - k) / 2) * u;
+        const y0 = o.y + inset, y1 = o.y + o.h - inset;
+        return [x, y0 + (y1 - y0) * v];
+      };
+      const su = stile / Math.max(w, 1), sv = stile / o.h;
+      const outer = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+      const glass = [at(su, sv), at(1 - su, sv), at(1 - su, 1 - sv), at(su, 1 - sv)];
+      d.pane += poly(outer) + poly(glass.slice().reverse());
+      d.paneGlass += poly(glass);
+      d.paneShine += poly([at(0.15, 0.85), at(0.55, 0.1), at(0.72, 0.1), at(0.32, 0.85)]);
+      for (const v of [0.27, 0.52, 0.77]) {
+        const a = at(su, v), b = at(1 - su, v);
+        d.paneBars += `M${r1(a[0])} ${r1(a[1])}L${r1(b[0])} ${r1(b[1])}`;
+      }
+    }
+    for (const n in d) this.paths[n].setAttribute('d', d[n]);
   }
 
   /** @param m {width, height, outer: {x, y, w, h}, inset} from work.js */
@@ -124,12 +174,16 @@ class GigsFacade {
       }
     }
 
-    // the main window: a bright edge around the opening and a sill
+    // the main window: a bright edge around the opening, a lintel above and a sill below
     const t = m.inset;
-    d.mainFrame = pill(o.x, o.y, o.w, o.h);
+    d.mainFrame = rect(o.x, o.y, o.w, o.h) + rect(o.x + t, o.y + t, o.w - t * 2, o.h - t * 2);
+    d.mainLintel = rect(o.x - t * 1.6, o.y - t * 2.2, o.w + t * 3.2, Math.max(4, t * 0.9));
     d.mainSill = rect(o.x - t * 2.2, o.y + o.h + t * 0.6, o.w + t * 4.4, Math.max(4, t * 0.7));
+    for (const k of ['paneGlass', 'paneShine', 'paneBars', 'pane']) delete d[k];
 
     for (const k in d) this.paths[k].setAttribute('d', d[k]);
+    this.inner = { x: o.x + t, y: o.y + t, w: o.w - t * 2, h: o.h - t * 2 };
+    this.drawPanes();
   }
 }
 

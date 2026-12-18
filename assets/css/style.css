@@ -59,9 +59,21 @@ a-skyline .a-skyline__walls{position:absolute;top:0;left:0;z-index:3;width:100%;
 .s__facade__mullion-lit{fill:none;stroke:var(--color-building);stroke-opacity:.55;stroke-width:1.5}
 .s__facade__frame{fill:none;stroke:var(--color-primary);stroke-opacity:.32;stroke-width:1}
 .s__facade__sill{fill:var(--color-primary);fill-opacity:.3}
-.s__facade__main-frame{fill:none;stroke:var(--color-primary);stroke-opacity:.7;stroke-width:1.5}
+.s__facade__main-frame{fill:none;fill-rule:evenodd;stroke:var(--color-primary);stroke-opacity:.7;stroke-width:1.5}
 .s__facade__main-sill{fill:var(--color-primary);fill-opacity:.55}
 .s-work.astro-doefkd43 .s__canvas.astro-doefkd43{display:none}
 .s__room{position:absolute;top:0;left:0;z-index:1;display:block;width:100%;height:100%;pointer-events:none}
 /* the GIGS letters show through the window like a sign, and fade as you enter the room */
-.s-work.astro-doefkd43 .s__scene.astro-doefkd43 .s__scene__letter{opacity:calc(1 - var(--state) * 1.8)}
+/* Gigs: the big GIGS letters and the floating cards are replaced by the gallery room (gigs-room.js) */
+.s-work.astro-doefkd43 .s__scene.astro-doefkd43 .s__scene__letter{display:none}
+.s-work.astro-doefkd43 .s__scene.astro-doefkd43 .s__scene__work{opacity:0!important;pointer-events:none!important}
+/* the main window: wider and shorter than the old pill */
+.s-work.astro-doefkd43 .s__ruler.astro-doefkd43{top:15lvh;height:70lvh}
+@media only screen and (min-width: 988px){.s-work.astro-doefkd43 .s__ruler.astro-doefkd43{--width: min(24%, 26rem)}}
+@media only screen and (max-width: 987px){.s-work.astro-doefkd43 .s__ruler.astro-doefkd43{--width: 38%}}
+@media only screen and (max-width: 767px) and (orientation: landscape),only screen and (max-width: 576px){.s-work.astro-doefkd43 .s__ruler.astro-doefkd43{--width: 58%}}
+.s__facade__main-lintel{fill:var(--color-primary);fill-opacity:.4}
+.s__facade__pane{fill:color-mix(in srgb,var(--color-building) 55%,var(--color-primary));fill-rule:evenodd;stroke:var(--color-primary);stroke-opacity:.6;stroke-width:1}
+.s__facade__pane-glass{fill:var(--color-building);fill-opacity:.38}
+.s__facade__pane-shine{fill:var(--color-primary);fill-opacity:.08}
+.s__facade__pane-bars{fill:none;stroke:color-mix(in srgb,var(--color-building) 55%,var(--color-primary));stroke-width:3}

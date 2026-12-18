@@ -13,8 +13,8 @@ assets/js/              page scripts (ES modules)
   site-head.js          header, nav, contrast toggle
   skyline.js            night-city skyline in the hero (canvas; colours/sizes in CONFIG at the top)
   about-walls.js        About section: the building walls (windows) on both sides of the card
-  gigs-facade.js        Gigs section: the building facade with the big centre window
-  gigs-room.js          Gigs section: the furnished 3D room you enter through that window (canvas)
+  gigs-facade.js        Gigs section: the building facade and the big window whose panes swing open
+  gigs-room.js          Gigs section: the round 3D gallery room behind that window (canvas)
   hero.js about.js work.js work-item.js cta.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
   contact-form.js       "Let's Work" form (sends through EmailJS)
@@ -36,10 +36,12 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   the top of `assets/js/skyline.js`.
 - **About walls** (floor height, window columns, lit share, perspective): the `CONFIG` object at the
   top of `assets/js/about-walls.js`.
-- **Gigs facade** (window columns, floors, lit share): the `CONFIG` object at the top of
-  `assets/js/gigs-facade.js`.
-- **Gigs room** (room size, camera path, when the turn starts and ends): the `CONFIG` object at the
-  top of `assets/js/gigs-room.js`. The furniture is built in `buildScene()` in the same file.
+- **Gigs facade** (window columns, floors, lit share, when the panes open): the `CONFIG` object at
+  the top of `assets/js/gigs-facade.js`. The big window's size is the `.s__ruler` rule in `style.css`.
+- **Gigs room** (room size, print size, which wall slices hold prints, when the turn starts and ends,
+  how long it pauses at each print): the `CONFIG` object at the top of `assets/js/gigs-room.js`.
+  The furniture is built slice by slice in `buildScene()` in the same file. The prints are the
+  `<a-work>` projects in `index.html`, in order; clicking the lit one opens that project.
 - The JavaScript files are the original minified build output, so they're harder to edit by hand.
 
 ## Running locally
