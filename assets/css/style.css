@@ -218,3 +218,15 @@ html:not(.theme-contrasted) .s__workers .w-fabric{fill:var(--cb-burnt)}
 .s__walls__cornice{fill:none;stroke:var(--color-primary);stroke-opacity:.14;stroke-width:1.5}
 .s__walls__ac{fill:color-mix(in srgb,var(--color-building) 74%,var(--color-primary))}
 .s__walls__rail{fill:none;stroke:var(--color-primary);stroke-opacity:.28;stroke-width:1}
+
+/* full bleed: no dark-red frame around the site */
+body,body.astro-j7pv25f6{padding:0!important}
+html,html.theme-contrasted{background-color:var(--color-primary)}
+.site-contrast-mask.astro-j7pv25f6{border-width:0}
+/* the scroll position bar now floats over the right edge: thin, with a soft outline so it shows on light and dark */
+.site-scrollbar.astro-yxqriywh{--border-width: .6rem}
+.site-scrollbar__thumb.astro-yxqriywh:after{box-shadow:0 0 0 1px color-mix(in srgb,var(--color-building) 55%,transparent)}
+/* Gigs: the layer behind the scene is the building colour, so no dark-red line shows where About ends */
+.s-work.astro-doefkd43 .s__inner.astro-doefkd43{background:var(--color-building)}
+.s-work.astro-doefkd43:before{display:none}
+.s__content.astro-7dteeuzc:before{display:none}
