@@ -13,6 +13,8 @@ assets/js/              page scripts (ES modules)
   site-head.js          header, nav, contrast toggle
   skyline.js            night-city skyline in the hero (canvas; colours/sizes in CONFIG at the top)
   about-walls.js        About section: the building walls (windows) on both sides of the card
+  gigs-facade.js        Gigs section: the building facade with the big centre window
+  gigs-room.js          Gigs section: the furnished 3D room you enter through that window (canvas)
   hero.js about.js work.js work-item.js cta.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
   contact-form.js       "Let's Work" form (sends through EmailJS)
@@ -28,12 +30,16 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   attribute holding its caption, description, main photo and `extraImages` (paths like `assets/images/7.jpg`).
 - **Photos**: replace files in `assets/images/` (keep the same names, or update the paths in `index.html`).
 - **Colors / fonts**: `assets/css/style.css`. The hero skyline builds its palette from the `--color-*`
-  variables there (sky = `--color-primary`, buildings = `--color-secondary`), so it follows the
+  variables there (sky = `--color-primary`, buildings = `--color-building`), so it follows the
   contrast toggle.
 - **Hero skyline** (layers, parallax, title size, intro timing, scroll zoom): the `CONFIG` object at
   the top of `assets/js/skyline.js`.
 - **About walls** (floor height, window columns, lit share, perspective): the `CONFIG` object at the
   top of `assets/js/about-walls.js`.
+- **Gigs facade** (window columns, floors, lit share): the `CONFIG` object at the top of
+  `assets/js/gigs-facade.js`.
+- **Gigs room** (room size, camera path, when the turn starts and ends): the `CONFIG` object at the
+  top of `assets/js/gigs-room.js`. The furniture is built in `buildScene()` in the same file.
 - The JavaScript files are the original minified build output, so they're harder to edit by hand.
 
 ## Running locally
