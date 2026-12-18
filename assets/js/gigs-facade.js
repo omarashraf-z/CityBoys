@@ -4,9 +4,11 @@
  * The Gigs section opens on a full-screen panel with one tall window in the middle, and
  * scrolling zooms through that window (assets/js/work.js) into the room behind it
  * (gigs-room.js). This draws the panel as the front of a building: rows of big detailed
- * windows (frames, mullions, sills; some lit with curtains, blinds or a lamp, and in some
- * the crew at work, drawn by gigs-workers.js), floor lines, and the main window: a frame,
- * a lintel, a sill and two glazed casements that swing open into the room as you scroll in.
+ * windows in the downtown Cairo style of the hero's City Boys building (arched tops with a
+ * keystone, cornices, balconies, AC units, laundry lines; cairo-facade.js), some lit with
+ * curtains, blinds or a lamp, and in some the crew at work (gigs-workers.js); and the main
+ * window: a frame, a lintel, a sill and two glazed casements that swing open into the room
+ * as you scroll in.
  *
  * work.js emits "maskupdate" with the panel and window geometry whenever it lays the
  * panel out, and this redraws from it. It also fades the facade in from the dark as the
@@ -36,6 +38,7 @@ const CONFIG = {
 };
 
 import { worker } from './gigs-workers.js';
+import { arch, archCorners, keystone, cornice, balcony, acUnit, laundry, rise } from './cairo-facade.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const r1 = v => Math.round(v * 10) / 10;
@@ -64,7 +67,7 @@ class GigsFacade {
     this.g = document.createElementNS(NS, 'g');
     this.g.setAttribute('class', 's__facade');
     outer.after(this.g);
-    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'blind', 'lamp', 'mullion', 'mullionLit', 'frame', 'sill', 'mainSill', 'mainLintel', 'mainFrame', 'paneGlass', 'paneShine', 'paneBars', 'pane'];
+    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'blind', 'lamp', 'mullion', 'mullionLit', 'corner', 'cornice', 'laundryLine', 'clothOrange', 'clothGolden', 'clothDust', 'clothBurnt', 'acBox', 'acGrille', 'frame', 'keystone', 'sill', 'balconyBox', 'balconyBars', 'mainSill', 'mainLintel', 'mainFrame', 'paneGlass', 'paneShine', 'paneBars', 'pane'];
     this.paths = {};
     for (const n of names) {
       const p = document.createElementNS(NS, 'path');
@@ -168,11 +171,18 @@ class GigsFacade {
     }
     let crew = '';
 
+    const ct = Math.max(2, fh * 0.03); // cornice thickness
     for (let r = 0; r < CONFIG.floors; r++) {
       const fy = r * fh;
-      // floor lines, stopping at the main window
-      if (fy > clear.y0 && fy < clear.y1) d.band += line(0, fy, clear.x0, fy) + line(clear.x1, fy, W, fy);
-      else d.band += line(0, fy, W, fy);
+      // floor lines and cornices, stopping at the main window
+      if (fy > clear.y0 && fy < clear.y1) {
+        d.band += line(0, fy, clear.x0, fy) + line(clear.x1, fy, W, fy);
+        d.cornice += cornice(0, clear.x0, fy - ct / 2, ct) + cornice(clear.x1, W, fy - ct / 2, ct);
+      } else {
+        d.band += line(0, fy, W, fy);
+        d.cornice += cornice(0, W, fy - ct / 2, ct);
+      }
+      let lastLine = -9;
       for (let c = 0; c < cols; c++) {
         const w = cw * win.w;
         const h = fh * win.h;
@@ -198,7 +208,7 @@ class GigsFacade {
           } else if (kind < 0.7) {
             // blinds, half down
             const down = h * (0.25 + hash(c, r, 4) * 0.45);
-            for (let k = 2; k < down; k += 2.5) d.blind += line(x, y + k, x + w, y + k);
+            for (let k = rise(w) * 0.7; k < down; k += 2.5) d.blind += line(x, y + k, x + w, y + k);
           } else {
             // a table lamp on the sill: shade + stem + base
             const lx = x + w * (0.25 + hash(c, r, 5) * 0.5);
@@ -215,9 +225,39 @@ class GigsFacade {
           if (hash(c, r, 6) < 0.6) d.shine += `M${r1(x + w * 0.15)} ${r1(y + h)}L${r1(x + w * 0.55)} ${r1(y)}h${r1(w * 0.16)}L${r1(x + w * 0.31)} ${r1(y + h)}Z`;
           d.mullion += line(x + w / 2, y, x + w / 2, y + h) + line(x, tY, x + w, tY);
         }
-        d.frame += rect(x, y, w, h);
-        d.sill += rect(x - w * 0.08, y + h, w * 1.16, Math.max(2, fh * 0.035));
-        d.frame += line(x - w * 0.04, y - fh * 0.05, x + w * 1.04, y - fh * 0.05); // lintel
+        // downtown Cairo: an arched top with a keystone
+        d.corner += archCorners(x, y, w);
+        d.frame += arch(x, y, w, h);
+        d.keystone += keystone(x, y, w);
+        // a balcony on every other floor, or a sill
+        if (!job && r % 2 === 1 && hash(c, r, 7) < 0.55) {
+          const b = balcony(x, y, w, h, fh);
+          d.balconyBox += b.box;
+          d.balconyBars += b.bars;
+        } else {
+          d.sill += rect(x - w * 0.08, y + h, w * 1.16, Math.max(2, fh * 0.035));
+        }
+        // an AC unit on the wall beside some windows
+        const gap = cw - w;
+        const aw = Math.min(gap * 0.62, w * 0.32), ah = aw * 0.62;
+        const ax = x + w + gap * 0.14, ay = y + h * 0.42;
+        if (!job && hash(c, r, 8) < 0.2 && (ax + aw <= clear.x0 || ax >= clear.x1 || ay > clear.y1 || ay + ah < clear.y0)) {
+          const a = acUnit(ax, ay, aw, ah);
+          d.acBox += a.box;
+          d.acGrille += a.grille;
+        }
+        // now and then a laundry line across to the next window
+        const nx = (c + 1) * cw + (cw - w) / 2;
+        if (r % 3 === 2 && c < cols - 1 && lastLine !== c - 1 && !job && !jobAt.get(`${c + 1},${r}`) && hash(c, r, 9) < 0.6
+          && (nx + w <= clear.x0 || x >= clear.x1 || y > clear.y1 || y + h < clear.y0)) {
+          const l = laundry(x + w * 0.8, nx + w * 0.2, y + h * 0.3, w * 0.13, k => hash(c, r, 20 + k));
+          d.laundryLine += l.line;
+          lastLine = c;
+          d.clothOrange += l.clothes.orange;
+          d.clothGolden += l.clothes.golden;
+          d.clothDust += l.clothes.dust;
+          d.clothBurnt += l.clothes.burnt;
+        }
       }
     }
 

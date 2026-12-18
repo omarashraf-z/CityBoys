@@ -16,6 +16,7 @@ assets/js/              page scripts (ES modules)
   gigs-facade.js        Gigs section: the building facade and the big window whose panes swing open
   gigs-room.js          Gigs section: the round 3D gallery room behind that window (canvas)
   gigs-workers.js       Gigs section: the crew at work in the building's windows (character + props per job)
+  cairo-facade.js       downtown Cairo window details shared by the Gigs facade and the shopfront's floors
   storefront.js         "Let's Work" section: the studio shopfront at street level; its door opens the contact form
   hero.js about.js work.js work-item.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
@@ -36,7 +37,7 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   variables there (sky = `--color-primary`, buildings = `--color-building`), so it follows the
   contrast toggle.
 - **Hero skyline** (layers, parallax, intro timing, scroll zoom, and the City Boys building: a downtown
-  Cairo block with lit CITY BOYS letters on its roof; size, windows, balconies, the sign's text and bulbs,
+  Cairo block with lit CITY BOYS letters on its roof; size, windows, balconies, the sign's text,
   how far the scroll dives into it): the `CONFIG` object at
   the top of `assets/js/skyline.js`.
 - **About walls** (floor height, window columns, lit share, perspective, how far the dark reaches as

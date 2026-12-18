@@ -94,6 +94,11 @@ class AboutWalls {
       lit2: make('path', { class: 's__walls__lit s__walls__lit--2' }, root),
       lit3: make('path', { class: 's__walls__lit s__walls__lit--3' }, root),
       hot: make('path', { class: 's__walls__hot' }, root),
+      // downtown Cairo details, like the City Boys building in the hero
+      cornice: make('path', { class: 's__walls__cornice' }, root),
+      ac: make('path', { class: 's__walls__ac' }, root),
+      railBox: make('path', { class: 's__walls__wall' }, root),
+      rail: make('path', { class: 's__walls__rail' }, root),
       hazeL: make('path', { fill: `url(#about-walls-haze-left-${n})` }, root),
       hazeR: make('path', { fill: `url(#about-walls-haze-right-${n})` }, root),
     };
@@ -128,7 +133,7 @@ class AboutWalls {
     const viewTop = window.scrollY - this.docTop - 150;
     const viewBottom = viewTop + window.innerHeight + 300;
 
-    const d = { end: '', endLit: '', wall: '', dark: '', lit1: '', lit2: '', lit3: '', hot: '', hazeL: '', hazeR: '' };
+    const d = { end: '', endLit: '', wall: '', dark: '', lit1: '', lit2: '', lit3: '', hot: '', cornice: '', ac: '', railBox: '', rail: '', hazeL: '', hazeR: '' };
 
     for (let side = 0; side < 2; side++) {
       const nearX = side ? W : 0;
@@ -153,6 +158,7 @@ class AboutWalls {
         const yMax = Math.max(Y(0, v1), Y(1, v1));
         if (yMax < viewTop || yMin > viewBottom) continue;
 
+        d.cornice += `M${r1(X(0))} ${r1(Y(0, v0))}L${r1(X(1))} ${r1(Y(1, v0))}`;
         const va = v0 + w.top / floors;
         const vb = v1 - w.bottom / floors;
         const floorMood = hash(side, j, 0, 7);
@@ -164,7 +170,33 @@ class AboutWalls {
           const tb = (c + 1 - (c % 2 === 0 ? w.side : w.side * 1.6)) / cols;
           const xa = X(ta);
           const xb = X(tb);
-          const q = `M${r1(xa)} ${r1(Y(ta, va))}L${r1(xb)} ${r1(Y(tb, va))}L${r1(xb)} ${r1(Y(tb, vb))}L${r1(xa)} ${r1(Y(ta, vb))}Z`;
+          // an arched window, the arch following the wall's perspective
+          const sw = Math.abs(xb - xa);
+          const hv = Math.abs(Y(ta, vb) - Y(ta, va)) / (vb - va) || 1;
+          const rv = Math.min((sw * 0.4) / hv, (vb - va) * 0.5);
+          const tm = (ta + tb) / 2, rt = (tb - ta) / 2;
+          let q = `M${r1(xa)} ${r1(Y(ta, vb))}L${r1(xa)} ${r1(Y(ta, va + rv))}`;
+          for (let k = 1; k < 6; k++) {
+            const th = Math.PI - (k / 6) * Math.PI;
+            const tt = tm + rt * Math.cos(th), vv = va + rv - rv * Math.sin(th);
+            q += `L${r1(X(tt))} ${r1(Y(tt, vv))}`;
+          }
+          q += `L${r1(xb)} ${r1(Y(tb, va + rv))}L${r1(xb)} ${r1(Y(tb, vb))}Z`;
+          // balconies on every other floor
+          if (j % 2 === 1 && hash(side, j, c, 4) < 0.45) {
+            const ra = ta - (tb - ta) * 0.18, rb = tb + (tb - ta) * 0.18;
+            const vr = vb - (vb - va) * 0.24, vs = vb + (vb - va) * 0.06;
+            d.railBox += `M${r1(X(ra))} ${r1(Y(ra, vr))}L${r1(X(rb))} ${r1(Y(rb, vr))}L${r1(X(rb))} ${r1(Y(rb, vs))}L${r1(X(ra))} ${r1(Y(ra, vs))}Z`;
+            d.rail += `M${r1(X(ra))} ${r1(Y(ra, vr))}L${r1(X(rb))} ${r1(Y(rb, vr))}`;
+            for (let k = 1; k < 6; k++) { const tk = ra + ((rb - ra) * k) / 6; d.rail += `M${r1(X(tk))} ${r1(Y(tk, vr))}L${r1(X(tk))} ${r1(Y(tk, vb))}`; }
+          }
+          // an AC unit in the gap after some pairs of windows
+          if (c % 2 === 1 && c < cols - 1 && hash(side, j, c, 5) < 0.14) {
+            const tn = (c + 1 + w.side * 1.6) / cols;
+            const t0 = tb + (tn - tb) * 0.18, t1 = tb + (tn - tb) * 0.82;
+            const v0a = va + (vb - va) * 0.42, v1a = va + (vb - va) * 0.72;
+            d.ac += `M${r1(X(t0))} ${r1(Y(t0, v0a))}L${r1(X(t1))} ${r1(Y(t1, v0a))}L${r1(X(t1))} ${r1(Y(t1, v1a))}L${r1(X(t0))} ${r1(Y(t0, v1a))}Z`;
+          }
           if (hash(side, j, c, 1) < p) {
             const tone = hash(side, j, c, 2);
             d[tone < 0.12 ? 'hot' : tone < 0.45 ? 'lit1' : tone < 0.75 ? 'lit2' : 'lit3'] += q;
