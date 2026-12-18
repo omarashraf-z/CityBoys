@@ -35,8 +35,9 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   contrast toggle.
 - **Hero skyline** (layers, parallax, title size, intro timing, scroll zoom): the `CONFIG` object at
   the top of `assets/js/skyline.js`.
-- **About walls** (floor height, window columns, lit share, perspective): the `CONFIG` object at the
-  top of `assets/js/about-walls.js`.
+- **About walls** (floor height, window columns, lit share, perspective, how far the dark reaches as
+  About scrolls in from the hero): the `CONFIG` object at the top of `assets/js/about-walls.js`. How
+  fast the skyline sinks into the dark is the `.a-skyline__dusk` rule in `style.css`.
 - **Gigs facade** (window columns, floors, lit share, when the panes open, how far the dark reaches as
   it scrolls in from About): the `CONFIG` object at the top of `assets/js/gigs-facade.js`. The big window's size is the `.s__ruler` rule in `style.css`.
 - **Gigs room** (room size, print size, which wall slices hold prints, when the turn starts and ends,

@@ -38,7 +38,7 @@ a-skyline.is-scroll-in .a-skyline__scroll{opacity:.75;transform:translate3d(-50%
 .s-about.is-out-of-view .s__walls{display:none}
 .s__walls__end{fill:color-mix(in srgb,var(--color-building) 78%,var(--color-primary))}
 .s__walls__end-lit{fill:var(--color-primary);fill-opacity:.55}
-a-skyline .a-skyline__walls{position:absolute;top:0;left:0;z-index:3;width:100%;height:100%;overflow:hidden;pointer-events:none;clip-path:inset(calc(100% - var(--skyline-walls,0px)) 0 0 0)}
+
 /* About section: text, bars and borders in the same neutral black as the buildings */
 .s-about.astro-am7g2yfn{--color-secondary: var(--color-building);color:var(--color-secondary)}
 .s-about.astro-am7g2yfn .s__awards.astro-am7g2yfn{background:repeating-linear-gradient(-45deg,transparent,transparent 1px,#141414 1.5px,#141414 2.5px,transparent 3px,#ff5114 11px)}
@@ -174,3 +174,8 @@ a-skyline .a-skyline__walls{position:absolute;top:0;left:0;z-index:3;width:100%;
 .s-work.astro-doefkd43 .s__dusk{--ramp:0px;position:absolute;inset:0;z-index:5;background:linear-gradient(var(--color-building),color-mix(in srgb,var(--color-building) 85%,transparent) calc(var(--ramp) * .25),color-mix(in srgb,var(--color-building) 50%,transparent) calc(var(--ramp) * .55),color-mix(in srgb,var(--color-building) 15%,transparent) calc(var(--ramp) * .82),transparent var(--ramp));pointer-events:none}
 @media only screen and (max-width: 767px){.s-about.astro-am7g2yfn{padding-bottom:calc(7.5rem + 25vh)}.s-about.astro-am7g2yfn:after{height:55vh}}
 .site-foot.astro-75cegwoc{justify-content:center}
+
+/* hero → About, like About → Gigs: the skyline sinks into the dark as it leaves, and About rises
+   out of it (the band on About's top edge is sized by about-walls.js) */
+a-skyline .a-skyline__dusk{--ramp:calc((.08 + var(--skyline-p,0) * 1.6) * 100%);position:absolute;inset:0;z-index:6;pointer-events:none;background:linear-gradient(to top,var(--color-building),var(--color-building) calc(var(--ramp) * .12),color-mix(in srgb,var(--color-building) 85%,transparent) calc(var(--ramp) * .3),color-mix(in srgb,var(--color-building) 50%,transparent) calc(var(--ramp) * .58),color-mix(in srgb,var(--color-building) 15%,transparent) calc(var(--ramp) * .84),transparent var(--ramp))}
+.s-about.astro-am7g2yfn .s__dusk{--ramp:0px;position:absolute;left:0;right:0;top:0;z-index:6;height:100vh;pointer-events:none;background:linear-gradient(var(--color-building),color-mix(in srgb,var(--color-building) 85%,transparent) calc(var(--ramp) * .25),color-mix(in srgb,var(--color-building) 50%,transparent) calc(var(--ramp) * .55),color-mix(in srgb,var(--color-building) 15%,transparent) calc(var(--ramp) * .82),transparent var(--ramp))}
