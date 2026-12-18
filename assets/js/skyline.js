@@ -3,10 +3,11 @@
  *
  * Everything is procedural (no images). Two stacked canvases:
  *   .js-back   sky, stars, horizon glow, cursor glow, far + middle building layers
- *   .js-front  the nearest building layers, and the City Boys building in the middle with
- *              the CITYBOYS billboard on its roof. Scrolling zooms into that building.
+ *   .js-front  the nearest building layers, and the City Boys building in the middle: a
+ *              downtown Cairo block with CITY BOYS in lit letters on its roof. Scrolling
+ *              zooms into that building.
  * The "City Boys" heading (.js-title) is kept in the page for screen readers and search,
- * but hidden: the name is on the billboard.
+ * but hidden: the name is on the roof.
  *
  * The intro starts when hero.js dispatches "introstart" on this element, with a
  * fallback once the page's intro overlay (.js-intro) is gone.
@@ -61,18 +62,24 @@ const CONFIG = {
     jitter: 0.12,      // random extra delay per building
     titleDelay: 1.8,   // when the title fades/slides in
   },
-  // the City Boys building in the middle, with the billboard on its roof
+  // the City Boys building in the middle: a downtown Cairo block with CITY BOYS in lit
+  // letters on a steel frame on its roof
   landmark: {
-    width: 0.17, min: 150, max: 300,     // building width: share of the hero's width, clamped (px)
-    widthMobile: 0.36, minMobile: 120,   // …on phones
-    top: 0.43, topMobile: 0.5,           // its roof, as a share of the hero's height from the top
-    cols: 5, colsMobile: 4,              // window columns
-    lit: 0.42,                           // share of lit windows
-    board: { w: 1.22, h: 0.36, lift: 0.17 }, // billboard size and how high it stands, in building widths
-    text: 'CITYBOYS',
-    orange: '#ff5411',                   // Street Orange (brand); Asphalt on it
+    width: 0.19, min: 170, max: 320,     // building width: share of the hero's width, clamped (px)
+    widthMobile: 0.4, minMobile: 130,    // …on phones
+    top: 0.45, topMobile: 0.52,          // its cornice, as a share of the hero's height from the top
+    cols: 4, colsMobile: 3,              // arched windows per floor
+    lit: 0.45,                           // share of lit windows
+    balconies: 0.7,                      // share of windows with a balcony, on every other floor
+    ac: 0.22,                            // share of windows with an AC unit beside them
+    sign: { width: 1.4, widthMobile: 1.6, text: 'CITY BOYS' }, // the rooftop letters: width in building widths
+    orange: '#ff5411',                   // Street Orange: the letters
+    bulb: '#ffbd10',                     // Golden Amber: the bulbs around each letter
+    laundry: ['#ff5411', '#ffbd10', '#f2eee6', '#72220c'], // clothes on the lines (brand palette)
+    lightDelay: 0.05,                    // after the building has risen, the letters light up one by one…
+    lightStep: 0.12,                     // …this many seconds apart
     fill: 1.15,                          // when scrolled away, the building is this many screens wide
-    ease: 1.6,                           // >1: the dive starts gently, so the billboard stays in view a little longer
+    ease: 1.6,                           // >1: the dive starts gently, so the sign stays in view a little longer
   },
   scroll: {
     zoom: 2,           // extra scale of the nearest layer once the hero has scrolled away (1 + 2 = 3×)
@@ -461,7 +468,7 @@ class Skyline extends HTMLElement {
     }));
   }
 
-  /** The City Boys building: a tower in the middle of the skyline with the billboard on top. */
+  /** The City Boys building: a downtown Cairo block in the middle of the skyline, letters on its roof. */
   buildLandmark(rnd) {
     const { W, H, PADY } = this;
     const L = CONFIG.landmark;
@@ -470,31 +477,82 @@ class Skyline extends HTMLElement {
     const x = Math.round(W / 2 - w / 2);
     const top = Math.round(H * (mobile ? L.topMobile : L.top));
     const cols = mobile ? L.colsMobile : L.cols;
-    // windows: a regular grid, bigger than the other buildings' so it reads as the special one
-    const gap = w * 0.09;
-    const ww = (w - gap * (cols + 1)) / cols;
-    const wh = ww * 0.82;
-    const ch = wh + gap * 1.15;
-    const gy = top + w * 0.14;
-    const rows = Math.ceil((H + PADY - gy) / ch);
-    const wrnd = mulberry32(CONFIG.seed + 777);
-    const wins = [];
-    for (let r = 0; r < rows; r++) {
+    const r = mulberry32(CONFIG.seed + 777);
+
+    // mansard roof with dormers, above the cornice
+    const mh = w * 0.16;
+    const mansard = { y: top - mh, h: mh, inset: w * 0.07 };
+    const dormers = [];
+    const nd = mobile ? 2 : 3;
+    for (let i = 0; i < nd; i++) {
+      const dw = w * 0.09;
+      dormers.push({ x: x + w * (0.5 + (i - (nd - 1) / 2) * (mobile ? 0.3 : 0.26)) - dw / 2, y: top - mh * 0.72, w: dw, h: mh * 0.5, lit: r() < 0.5 });
+    }
+
+    // floors of arched windows, every other floor with balconies; AC units, dishes, laundry
+    const fh = w * (mobile ? 0.26 : 0.21);
+    const ww = w * (mobile ? 0.17 : 0.13);
+    const wh = fh * 0.62;
+    const gapX = (w - cols * ww) / (cols + 1);
+    const y0 = top + w * 0.06;
+    const floors = Math.ceil((H + PADY - y0) / fh);
+    const wins = [], balconies = [], acs = [], lines = [], dishes = [];
+    for (let f = 0; f < floors; f++) {
+      const fy = y0 + f * fh;
       for (let c = 0; c < cols; c++) {
-        const v = wrnd();
-        wins.push({ x: x + gap + c * (ww + gap), y: gy + r * ch, lit: v < L.lit, hot: wrnd() < 0.3, a: lerp(0.7, 0.95, wrnd()) });
+        const wx = x + gapX + c * (ww + gapX);
+        const wy = fy + fh * 0.18;
+        wins.push({ x: wx, y: wy, lit: r() < L.lit, hot: r() < 0.3, a: lerp(0.72, 0.95, r()) });
+        if (f % 2 === 1 && r() < L.balconies) balconies.push({ x: wx - ww * 0.22, y: wy + wh, w: ww * 1.44, rail: fh * 0.17 });
+        if (c < cols - 1 && r() < L.ac) acs.push({ x: wx + ww + gapX * 0.16, y: wy + wh * 0.5, w: Math.min(gapX * 0.68, ww * 0.5), h: ww * 0.34 });
+      }
+      // a laundry line between two windows on some floors, clothes in the brand colours
+      if (f > 0 && f % 3 === 1) {
+        const c = Math.floor(r() * (cols - 1));
+        const ax = x + gapX + c * (ww + gapX) + ww, bx = ax + gapX;
+        const ly = fy + fh * 0.18 + wh * 0.3;
+        const clothes = [];
+        for (let k = 0; k < 3; k++) clothes.push({ t: 0.2 + k * 0.3, c: L.laundry[Math.floor(r() * L.laundry.length)], tee: r() < 0.5 });
+        lines.push({ ax: ax - ww * 0.9, bx: bx + ww * 0.9, y: ly, sag: fh * 0.08, clothes });
       }
     }
-    const bw = Math.round(w * L.board.w);
-    const bh = Math.round(w * L.board.h);
-    const by = Math.round(top - w * L.board.lift - bh);
+    // satellite dishes on the roof and on a couple of balconies
+    dishes.push({ x: x + w * 0.1, y: mansard.y + mh * 0.3, s: ww * 0.32 }, { x: x + w * 0.9, y: mansard.y + mh * 0.38, s: ww * 0.28 });
+    for (const b of balconies.slice(1, 3)) dishes.push({ x: b.x + b.w * 0.85, y: b.y - b.rail * 0.9, s: ww * 0.26 });
+
+    // the rooftop letters: one dark panel per letter, ringed with bulbs, on a steel frame
+    const text = L.sign.text;
+    const sw = w * (mobile ? L.sign.widthMobile : L.sign.width);
+    const nLetters = text.replace(/ /g, '').length;
+    const units = nLetters + (text.length - nLetters) * 0.6 + (text.length - 1) * 0.12;
+    const pw = sw / units, ph = pw * 1.3, gap = pw * 0.12;
+    const frameH = ph * 0.55;
+    const sy = mansard.y - frameH - ph;
+    const panels = [];
+    let px = W / 2 - sw / 2, li = 0;
+    for (const ch of text) {
+      if (ch === ' ') { px += pw * 0.6 + gap; continue; }
+      // bulbs around the panel's edge
+      const bulbs = [];
+      const inset = pw * 0.13, step = pw * 0.2;
+      const bx0 = px + inset, by0 = sy + inset, bw = pw - inset * 2, bh = ph - inset * 2;
+      const nx = Math.max(2, Math.round(bw / step)), ny = Math.max(2, Math.round(bh / step));
+      for (let i = 0; i < nx; i++) bulbs.push([bx0 + (bw * i) / nx, by0]);
+      for (let i = 0; i < ny; i++) bulbs.push([bx0 + bw, by0 + (bh * i) / ny]);
+      for (let i = 0; i < nx; i++) bulbs.push([bx0 + bw - (bw * i) / nx, by0 + bh]);
+      for (let i = 0; i < ny; i++) bulbs.push([bx0, by0 + bh - (bh * i) / ny]);
+      panels.push({ ch, x: px, y: sy, i: li++, bulbs });
+      px += pw + gap;
+    }
+
+    const delay = (CONFIG.layers - 1) * CONFIG.intro.layerStagger + 0.12 + rnd() * 0.05;
     this.landmark = {
-      x, w, top, ww, wh, wins,
-      crown: { x: Math.round(x + w * 0.08), w: Math.round(w * 0.84), y: Math.round(top - w * 0.05) },
-      board: { x: Math.round(W / 2 - bw / 2), y: by, w: bw, h: bh },
-      // rises with the front layer in the intro
-      drop: H - by + 8,
-      delay: (CONFIG.layers - 1) * CONFIG.intro.layerStagger + 0.12 + rnd() * 0.05,
+      x, w, top, fh, ww, wh, wins, balconies, acs, lines, dishes, mansard, dormers,
+      sign: { x: W / 2 - sw / 2, y: sy, w: sw, pw, ph, frameH, panels, bulbR: Math.max(0.9, pw * 0.055) },
+      // rises with the front layer in the intro, then the letters light up one by one
+      drop: H - sy + 8,
+      delay,
+      lightAt: delay + CONFIG.intro.duration * 0.7 + L.lightDelay,
     };
     this.introEnd = Math.max(this.introEnd, this.landmark.delay + CONFIG.intro.duration);
   }
@@ -771,7 +829,7 @@ class Skyline extends HTMLElement {
     });
     if (!glowDone) this.drawCursorGlow(b);
 
-    // the City Boys building: scrolling dives into it until its face fills the screen
+    // the City Boys building: scrolling dives into it until its facade fills the screen
     this.drawLandmark(f);
 
     // faint cursor light on the faces of the front buildings
@@ -792,6 +850,8 @@ class Skyline extends HTMLElement {
     if (!m) return;
     const { W, H, dpr, palette: p } = this;
     const L = CONFIG.landmark;
+    const T = this.time;
+    const still = this.reduced.matches;
     const r = this.rise(m);
     if (r >= m.drop) return;
     const z = this.zoomP;
@@ -801,101 +861,213 @@ class Skyline extends HTMLElement {
     ctx.save();
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (W / 2) * (1 - s), dpr * H * (1 - s));
     ctx.translate(ox, oy);
-    const ink = rgba(p.buildings[p.buildings.length - 1]);
-    const edge = rgba(p.window, 0.16);
+    const inkC = p.buildings[p.buildings.length - 1];
+    const ink = rgba(inkC);
+    const line = rgba(p.window, 0.2);      // cornices, railings, edges catching the light
+    const lineSoft = rgba(p.window, 0.1);
+    const metal = rgba(mix(inkC, p.window, 0.2)); // AC units, dishes
+    const dark = rgba(mix(inkC, p.window, 0.08));
     const bottom = H + this.PADY + 2;
+    const { x, w, top } = m;
+    const lw = Math.max(0.8, w * 0.005);
 
-    // billboard: legs and bracing on the roof, a catwalk, the panel, three lamps lighting it
-    const b = m.board;
-    const legY0 = b.y + b.h, legY1 = m.crown.y;
+    // ── rooftop letters on their steel frame ──
+    const S = m.sign;
+    const frameTop = S.y + S.ph, frameBot = m.mansard.y + m.mansard.h * 0.3;
     ctx.strokeStyle = ink;
-    ctx.lineWidth = Math.max(1.5, m.w * 0.018);
+    ctx.lineWidth = Math.max(1, S.pw * 0.07);
     ctx.beginPath();
-    for (const fx of [0.18, 0.5, 0.82]) { const lx = b.x + b.w * fx; ctx.moveTo(lx, legY0); ctx.lineTo(lx, legY1); }
-    for (const [a, c] of [[0.18, 0.5], [0.5, 0.82]]) {
-      ctx.moveTo(b.x + b.w * a, legY0); ctx.lineTo(b.x + b.w * c, legY1);
-      ctx.moveTo(b.x + b.w * c, legY0); ctx.lineTo(b.x + b.w * a, legY1);
+    ctx.moveTo(S.x, frameTop); ctx.lineTo(S.x + S.w, frameTop);
+    ctx.moveTo(S.x + S.pw * 0.5, frameBot); ctx.lineTo(S.x + S.w - S.pw * 0.5, frameBot);
+    const posts = 5;
+    for (let i = 0; i <= posts; i++) {
+      const px = S.x + S.pw * 0.5 + ((S.w - S.pw) * i) / posts;
+      ctx.moveTo(px, frameTop); ctx.lineTo(px, frameBot);
+      if (i < posts) {
+        const nx = S.x + S.pw * 0.5 + ((S.w - S.pw) * (i + 1)) / posts;
+        ctx.moveTo(px, frameTop); ctx.lineTo(nx, frameBot);
+        ctx.moveTo(nx, frameTop); ctx.lineTo(px, frameBot);
+      }
     }
     ctx.stroke();
-    // panel
-    const orange = parseColor(L.orange);
-    const bgIsOrange = Math.hypot(...p.window.map((v, i) => v - orange[i])) < 70; // orange theme: flip to Asphalt
-    const face = bgIsOrange ? ink : L.orange;
-    const type = bgIsOrange ? L.orange : ink;
-    const fr = Math.max(2, b.h * 0.07);
-    ctx.fillStyle = ink;
-    ctx.fillRect(b.x - fr, b.y - fr, b.w + fr * 2, b.h + fr * 2);
-    ctx.fillStyle = face;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    // lit from below
-    const lg = ctx.createLinearGradient(0, b.y + b.h, 0, b.y);
-    const lit = bgIsOrange ? 0.35 : 1; // softer on the dark panel, so the orange letters stay strong
-    lg.addColorStop(0, rgba(p.glow, 0.28 * lit));
-    lg.addColorStop(0.6, rgba(p.glow, 0.05 * lit));
-    lg.addColorStop(1, rgba(p.glow, 0));
-    ctx.fillStyle = lg;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    // the name, as big as the panel allows
-    ctx.fillStyle = type;
+    // which letters are lit (one by one after the intro), and the bulbs' gentle chase
+    const litUpTo = still || this.introDone && T > m.lightAt + 3 ? 99 : Math.floor((T - m.lightAt) / L.lightStep);
+    const orange = parseColor(L.orange), bulbC = parseColor(L.bulb);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    let size = b.h * 0.74;
+    const size = S.ph * 0.7;
     ctx.font = `900 ${size}px "Inter Tight", "Arial Black", sans-serif`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${-0.04 * size}px`;
-    const tw = ctx.measureText(L.text).width;
-    if (tw > b.w * 0.88) {
-      size *= (b.w * 0.88) / tw;
-      ctx.font = `900 ${size}px "Inter Tight", "Arial Black", sans-serif`;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = `${-0.04 * size}px`;
-    }
-    ctx.fillText(L.text, b.x + b.w / 2, b.y + b.h / 2 + size * 0.36);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    // bolts in the frame corners
-    ctx.fillStyle = rgba(p.window, 0.5);
-    for (const [bx, byy] of [[b.x - fr / 2, b.y - fr / 2], [b.x + b.w + fr / 2, b.y - fr / 2], [b.x - fr / 2, b.y + b.h + fr / 2], [b.x + b.w + fr / 2, b.y + b.h + fr / 2]]) {
-      ctx.beginPath(); ctx.arc(bx, byy, fr * 0.28, 0, TAU); ctx.fill();
-    }
-    // catwalk with three lamps pointing up at the panel
-    const cy = b.y + b.h + fr + b.h * 0.12;
-    ctx.fillStyle = ink;
-    ctx.fillRect(b.x - fr, cy, b.w + fr * 2, Math.max(2, b.h * 0.06));
-    for (const fx of [0.2, 0.5, 0.8]) {
-      const lx = b.x + b.w * fx, lw = b.h * 0.16;
-      ctx.beginPath();
-      ctx.moveTo(lx - lw * 0.35, cy); ctx.lineTo(lx + lw * 0.35, cy); ctx.lineTo(lx + lw * 0.6, cy - lw * 0.7); ctx.lineTo(lx - lw * 0.6, cy - lw * 0.7);
-      ctx.closePath(); ctx.fill();
-      const cone = ctx.createLinearGradient(0, cy - lw * 0.7, 0, b.y);
-      cone.addColorStop(0, rgba(p.glow, 0.32 * lit));
-      cone.addColorStop(1, rgba(p.glow, 0));
-      ctx.fillStyle = cone;
-      ctx.beginPath();
-      ctx.moveTo(lx - lw * 0.5, cy - lw * 0.7); ctx.lineTo(lx + lw * 0.5, cy - lw * 0.7);
-      ctx.lineTo(lx + b.w * 0.17, b.y); ctx.lineTo(lx - b.w * 0.17, b.y);
-      ctx.closePath(); ctx.fill();
+    for (const pnl of S.panels) {
+      const on = pnl.i <= litUpTo;
+      // soft glow behind a lit letter
+      if (on) {
+        const gx = pnl.x + S.pw / 2, gy = pnl.y + S.ph / 2, gr = S.ph * 0.95;
+        const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+        g.addColorStop(0, rgba(bulbC, 0.28));
+        g.addColorStop(1, rgba(bulbC, 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+      }
       ctx.fillStyle = ink;
+      ctx.fillRect(pnl.x, pnl.y, S.pw, S.ph);
+      ctx.strokeStyle = line;
+      ctx.lineWidth = lw;
+      ctx.strokeRect(pnl.x, pnl.y, S.pw, S.ph);
+      ctx.fillStyle = on ? L.orange : rgba(mix(inkC, orange, 0.35));
+      ctx.fillText(pnl.ch, pnl.x + S.pw / 2, pnl.y + S.ph / 2 + size * 0.36);
+      pnl.bulbs.forEach(([bx, by], k) => {
+        let a;
+        if (!on) a = 0;
+        else if (still) a = 1;
+        else a = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(T * 5 - k * 0.9 - pnl.i * 0.7));
+        ctx.fillStyle = a > 0 ? rgba(mix(mix(inkC, bulbC, 0.4), bulbC, a)) : rgba(mix(inkC, bulbC, 0.22));
+        ctx.beginPath();
+        ctx.arc(bx, by, S.bulbR, 0, TAU);
+        ctx.fill();
+      });
     }
 
-    // the tower: a crown, the body, edges catching the light
+    // ── mansard roof with dormers ──
+    const M = m.mansard;
     ctx.fillStyle = ink;
-    ctx.fillRect(m.crown.x, m.crown.y, m.crown.w, m.top - m.crown.y + 1);
-    ctx.fillRect(m.x, m.top, m.w, bottom - m.top);
-    ctx.fillStyle = edge;
-    const e = Math.max(1, m.w * 0.012);
-    ctx.fillRect(m.x, m.top, e, bottom - m.top);
-    ctx.fillRect(m.x + m.w - e, m.top, e, bottom - m.top);
-    ctx.fillRect(m.x, m.top, m.w, e);
-    // windows
-    const dark = rgba(mix(p.buildings[p.buildings.length - 1], p.window, 0.08));
+    ctx.beginPath();
+    ctx.moveTo(x + M.inset, M.y); ctx.lineTo(x + w - M.inset, M.y);
+    ctx.lineTo(x + w + w * 0.02, top); ctx.lineTo(x - w * 0.02, top);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = lineSoft;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let i = 1; i < 4; i++) { const yy = M.y + (M.h * i) / 4, k = i / 4; ctx.moveTo(x + M.inset * (1 - k) - w * 0.02 * k, yy); ctx.lineTo(x + w - M.inset * (1 - k) + w * 0.02 * k, yy); }
+    ctx.stroke();
+    for (const d of m.dormers) {
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.moveTo(d.x - d.w * 0.25, d.y + d.h * 0.1); ctx.lineTo(d.x + d.w / 2, d.y - d.h * 0.45); ctx.lineTo(d.x + d.w * 1.25, d.y + d.h * 0.1);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = line; ctx.stroke();
+      ctx.fillStyle = d.lit ? rgba(p.window, 0.85) : dark;
+      this.archPath(ctx, d.x, d.y, d.w, d.h);
+      ctx.fill();
+    }
+
+    // ── the facade ──
+    ctx.fillStyle = ink;
+    ctx.fillRect(x, top, w, bottom - top);
+    // cornice with dentils, floor bands, pilasters
+    ctx.fillStyle = ink;
+    ctx.fillRect(x - w * 0.03, top - w * 0.012, w * 1.06, w * 0.04);
+    ctx.strokeStyle = line;
+    ctx.lineWidth = lw;
+    ctx.strokeRect(x - w * 0.03, top - w * 0.012, w * 1.06, w * 0.04);
+    ctx.beginPath();
+    for (let dx = x - w * 0.02; dx < x + w * 1.02; dx += w * 0.025) { ctx.moveTo(dx, top + w * 0.028); ctx.lineTo(dx, top + w * 0.04); }
+    ctx.moveTo(x + w * 0.035, top + w * 0.03); ctx.lineTo(x + w * 0.035, bottom);
+    ctx.moveTo(x + w * 0.965, top + w * 0.03); ctx.lineTo(x + w * 0.965, bottom);
+    for (let f = 1; ; f++) {
+      const fy = top + w * 0.06 + f * m.fh - m.fh * 0.02;
+      if (fy > bottom) break;
+      ctx.moveTo(x + w * 0.035, fy); ctx.lineTo(x + w * 0.965, fy);
+    }
+    ctx.stroke();
+
+    // arched windows with a keystone
     for (const wi of m.wins) {
       if (wi.y > bottom) break;
-      if (wi.lit) {
-        ctx.fillStyle = rgba(wi.hot ? p.windowHot : p.window, wi.a);
-      } else {
-        ctx.fillStyle = dark;
+      ctx.fillStyle = wi.lit ? rgba(wi.hot ? p.windowHot : p.window, wi.a) : dark;
+      this.archPath(ctx, wi.x, wi.y, m.ww, m.wh);
+      ctx.fill();
+      ctx.strokeStyle = line;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      // window bars: a cross, the arch's centre line
+      ctx.strokeStyle = wi.lit ? rgba(inkC, 0.45) : lineSoft;
+      ctx.beginPath();
+      ctx.moveTo(wi.x + m.ww / 2, wi.y + m.ww * 0.2); ctx.lineTo(wi.x + m.ww / 2, wi.y + m.wh);
+      ctx.moveTo(wi.x, wi.y + m.ww / 2 + (m.wh - m.ww / 2) * 0.35); ctx.lineTo(wi.x + m.ww, wi.y + m.ww / 2 + (m.wh - m.ww / 2) * 0.35);
+      ctx.stroke();
+      ctx.fillStyle = line;
+      ctx.fillRect(wi.x + m.ww * 0.42, wi.y - m.ww * 0.08, m.ww * 0.16, m.ww * 0.14);
+    }
+
+    // AC units beside some windows
+    for (const a of m.acs) {
+      if (a.y > bottom) break;
+      ctx.fillStyle = metal;
+      ctx.fillRect(a.x, a.y, a.w, a.h);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (let k = 1; k < 4; k++) { const yy = a.y + (a.h * k) / 4; ctx.moveTo(a.x + a.w * 0.12, yy); ctx.lineTo(a.x + a.w * 0.88, yy); }
+      ctx.stroke();
+    }
+
+    // laundry lines with clothes
+    for (const l of m.lines) {
+      if (l.y > bottom) break;
+      ctx.strokeStyle = line;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(l.ax, l.y);
+      ctx.quadraticCurveTo((l.ax + l.bx) / 2, l.y + l.sag * 2, l.bx, l.y);
+      ctx.stroke();
+      for (const c of l.clothes) {
+        const cx = lerp(l.ax, l.bx, c.t);
+        const cy = l.y + l.sag * 2 * 2 * c.t * (1 - c.t);
+        const cw = m.ww * 0.4, chh = m.ww * 0.48;
+        ctx.fillStyle = c.c;
+        ctx.beginPath();
+        if (c.tee) {
+          ctx.moveTo(cx - cw / 2, cy); ctx.lineTo(cx + cw / 2, cy); ctx.lineTo(cx + cw * 0.75, cy + chh * 0.25);
+          ctx.lineTo(cx + cw * 0.32, cy + chh * 0.35); ctx.lineTo(cx + cw * 0.32, cy + chh); ctx.lineTo(cx - cw * 0.32, cy + chh);
+          ctx.lineTo(cx - cw * 0.32, cy + chh * 0.35); ctx.lineTo(cx - cw * 0.75, cy + chh * 0.25);
+        } else {
+          ctx.rect(cx - cw * 0.35, cy, cw * 0.7, chh * 0.8);
+        }
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.fillRect(wi.x, wi.y, m.ww, m.wh);
+    }
+
+    // balconies: a slab and a railing in front of the window
+    for (const b of m.balconies) {
+      if (b.y > bottom) break;
+      ctx.fillStyle = ink;
+      ctx.fillRect(b.x, b.y - b.rail, b.w, b.rail + m.fh * 0.06);
+      ctx.strokeStyle = line;
+      ctx.lineWidth = lw;
+      ctx.strokeRect(b.x, b.y - b.rail, b.w, b.rail + m.fh * 0.06);
+      ctx.beginPath();
+      const bars = Math.max(4, Math.round(b.w / (m.ww * 0.14)));
+      for (let k = 1; k < bars; k++) { const bx = b.x + (b.w * k) / bars; ctx.moveTo(bx, b.y - b.rail); ctx.lineTo(bx, b.y); }
+      ctx.stroke();
+    }
+
+    // satellite dishes
+    for (const d of m.dishes) {
+      if (d.y > bottom) continue;
+      ctx.fillStyle = metal;
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y, d.s, d.s * 0.62, -0.5, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = lw * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.s * 0.7, d.y - d.s * 0.45);
+      ctx.moveTo(d.x, d.y + d.s * 0.4); ctx.lineTo(d.x, d.y + d.s * 1.3);
+      ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /** A window with a round top: x, y = top left of the opening, w × h including the arch. */
+  archPath(ctx, x, y, w, h) {
+    const rr = w / 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + rr);
+    ctx.arc(x + rr, y + rr, rr, Math.PI, 0);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
   }
 
   drawCursorGlow(ctx) {
