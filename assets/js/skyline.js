@@ -153,14 +153,17 @@ function readPalette() {
   };
 }
 
-/** Adds a window with a round top to the current path: x, y = top left, w × h including the arch. */
+/**
+ * Adds a window with a round top to the current path: x, y = top left, w × h including the arch.
+ * Left open on purpose: fill() closes each shape anyway, and closePath() on a path holding
+ * thousands of windows gets slower with every window added (it made the scroll zoom crawl).
+ */
 function archWin(ctx, x, y, w, h) {
   const r = w / 2;
   ctx.moveTo(x, y + h);
   ctx.lineTo(x, y + r);
   ctx.arc(x + r, y + r, r, Math.PI, 0);
   ctx.lineTo(x + w, y + h);
-  ctx.closePath();
 }
 
 // ── element ───────────────────────────────────────────────────────────────────

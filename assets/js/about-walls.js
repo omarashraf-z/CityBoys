@@ -174,14 +174,11 @@ class AboutWalls {
           const sw = Math.abs(xb - xa);
           const hv = Math.abs(Y(ta, vb) - Y(ta, va)) / (vb - va) || 1;
           const rv = Math.min((sw * 0.4) / hv, (vb - va) * 0.5);
-          const tm = (ta + tb) / 2, rt = (tb - ta) / 2;
+          const tm = (ta + tb) / 2;
+          // one curve for the arch (its control point sits twice as high as the arch's top), to keep the path small
           let q = `M${r1(xa)} ${r1(Y(ta, vb))}L${r1(xa)} ${r1(Y(ta, va + rv))}`;
-          for (let k = 1; k < 6; k++) {
-            const th = Math.PI - (k / 6) * Math.PI;
-            const tt = tm + rt * Math.cos(th), vv = va + rv - rv * Math.sin(th);
-            q += `L${r1(X(tt))} ${r1(Y(tt, vv))}`;
-          }
-          q += `L${r1(xb)} ${r1(Y(tb, va + rv))}L${r1(xb)} ${r1(Y(tb, vb))}Z`;
+          q += `Q${r1(X(tm))} ${r1(Y(tm, va - rv))} ${r1(xb)} ${r1(Y(tb, va + rv))}`;
+          q += `L${r1(xb)} ${r1(Y(tb, vb))}Z`;
           // balconies on every other floor
           if (j % 2 === 1 && hash(side, j, c, 4) < 0.45) {
             const ra = ta - (tb - ta) * 0.18, rb = tb + (tb - ta) * 0.18;
