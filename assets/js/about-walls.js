@@ -1,0 +1,185 @@
+/**
+ * Building walls for the About section.
+ *
+ * The About card sits at the far end of a 3D corridor drawn by assets/js/about.js. This
+ * draws that corridor's left and right walls as two tall building facades with windows,
+ * as if the camera has zoomed from the hero skyline into the street between two towers.
+ * It redraws each time about.js moves the corridor (the "gridupdate" event), so the walls
+ * stay locked to the card while you scroll.
+ *
+ * Colours come from the site's variables in assets/css/style.css (.s__walls rules), so the
+ * walls follow the contrast toggle like the rest of the page.
+ */
+
+const CONFIG = {
+  floorPx: 46,          // floor height at the near (screen) edge, desktop
+  floorPxMobile: 30,    // …on phones
+  bays: 8,              // window bays (pairs of windows) along each wall, desktop (near → far)
+  baysMobile: 3,        // …on phones
+  depth: 2.2,           // perspective strength: how much the windows shrink toward the card
+  window: { side: 0.18, top: 0.24, bottom: 0.16 }, // window margins inside each cell
+  lit: 0.2,             // share of lit windows
+  seed: 11,
+};
+
+const NS = 'http://www.w3.org/2000/svg';
+const lerp = (a, b, t) => a + (b - a) * t;
+const r1 = v => Math.round(v * 10) / 10;
+
+/** Stable pseudo-random number in [0, 1) for a window, so the pattern never jumps. */
+function hash(a, b, c, salt) {
+  let h = (a * 374761393 + b * 668265263 + c * 1274126177 + salt * 1442695041 + CONFIG.seed * 2654435761) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = Math.imul(h ^ (h >>> 16), 2246822519);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+class AboutWalls {
+  constructor(section) {
+    this.el = section;
+    this.svg = section.querySelector('.js-walls');
+    if (!this.svg) return;
+    this.build();
+    this.measure();
+    this.el.addEventListener('gridupdate', e => this.draw(e.detail));
+    window.addEventListener('resize', () => this.measure(), { passive: true });
+    window.addEventListener('load', () => this.measure(), { once: true });
+  }
+
+  build() {
+    const make = (tag, attrs, parent = this.svg) => {
+      const n = document.createElementNS(NS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      parent.appendChild(n);
+      return n;
+    };
+    const defs = make('defs', {});
+    this.grads = ['left', 'right'].map(side => {
+      const g = make('linearGradient', { id: `about-walls-haze-${side}`, gradientUnits: 'userSpaceOnUse' }, defs);
+      make('stop', { offset: '0', 'stop-opacity': '0' }, g);
+      make('stop', { offset: '0.55', 'stop-opacity': '0.12' }, g);
+      make('stop', { offset: '1', 'stop-opacity': '0.42' }, g);
+      return g;
+    });
+    this.paths = {
+      end: make('path', { class: 's__walls__end' }),
+      endLit: make('path', { class: 's__walls__end-lit' }),
+      wall: make('path', { class: 's__walls__wall' }),
+      dark: make('path', { class: 's__walls__win' }),
+      lit1: make('path', { class: 's__walls__lit s__walls__lit--1' }),
+      lit2: make('path', { class: 's__walls__lit s__walls__lit--2' }),
+      lit3: make('path', { class: 's__walls__lit s__walls__lit--3' }),
+      hot: make('path', { class: 's__walls__hot' }),
+      hazeL: make('path', { fill: 'url(#about-walls-haze-left)' }),
+      hazeR: make('path', { fill: 'url(#about-walls-haze-right)' }),
+    };
+  }
+
+  measure() {
+    this.docTop = this.el.getBoundingClientRect().top + window.scrollY;
+  }
+
+  /** @param b about.js's bounding: width, height, innerWidth, innerHeight, offsetY */
+  draw(b) {
+    const W = b.width;
+    const H = b.height;
+    const iw = b.innerWidth;
+    const ih = b.innerHeight;
+    if (!W || !H || !ih) return;
+    const s = (W - iw) / 2;           // wall width at the card
+    const i = (H - ih) / 2 + b.offsetY; // card top
+    const mobile = window.innerWidth <= 767;
+    const floors = Math.max(4, Math.round(H / (mobile ? CONFIG.floorPxMobile : CONFIG.floorPx)));
+    const cols = (mobile ? CONFIG.baysMobile : CONFIG.bays) * 2;
+    const k = Math.max(H / ih, 1) * CONFIG.depth;
+    const f = t => (t * k) / (1 + t * (k - 1)); // perspective: equal steps in depth shrink toward the card
+    const w = CONFIG.window;
+
+    // only build the floors that are on screen (plus a margin)
+    const viewTop = window.scrollY - this.docTop - 150;
+    const viewBottom = viewTop + window.innerHeight + 300;
+
+    const d = { end: '', endLit: '', wall: '', dark: '', lit1: '', lit2: '', lit3: '', hot: '', hazeL: '', hazeR: '' };
+
+    for (let side = 0; side < 2; side++) {
+      const nearX = side ? W : 0;
+      const farX = side ? W - s : s;
+      const X = t => nearX + (farX - nearX) * f(t);
+      const Y = (t, v) => { const ny = v * H; return ny + (i + v * ih - ny) * f(t); };
+
+      // the facades run the full height of the section, so no gap opens at the top or bottom
+      const top = Math.min(0, i);
+      const bottom = Math.max(H, i + ih);
+      const poly = `M${r1(nearX)} ${r1(top)}L${r1(farX)} ${r1(top)}L${r1(farX)} ${r1(bottom)}L${r1(nearX)} ${r1(bottom)}Z`;
+      d.wall += poly;
+      d[side ? 'hazeR' : 'hazeL'] = poly;
+
+      // floors follow the corridor's perspective; extend them past the card so the facade is full
+      const jStart = Math.floor(Math.min(top / H, (top - i) / ih) * floors);
+      const jEnd = Math.ceil(Math.max(bottom / H, (bottom - i) / ih) * floors);
+      for (let j = jStart; j < jEnd; j++) {
+        const v0 = j / floors;
+        const v1 = (j + 1) / floors;
+        const yMin = Math.min(Y(0, v0), Y(1, v0));
+        const yMax = Math.max(Y(0, v1), Y(1, v1));
+        if (yMax < viewTop || yMin > viewBottom) continue;
+
+        const va = v0 + w.top / floors;
+        const vb = v1 - w.bottom / floors;
+        const floorMood = hash(side, j, 0, 7);
+        const p = CONFIG.lit * (floorMood < 0.12 ? 2.6 : lerp(0.35, 1.3, hash(side, j, 0, 8)));
+
+        for (let c = 0; c < cols; c++) {
+          const gap = c % 2 === 0 ? w.side * 1.6 : w.side; // pairs of windows per bay
+          const ta = (c + gap) / cols;
+          const tb = (c + 1 - (c % 2 === 0 ? w.side : w.side * 1.6)) / cols;
+          const xa = X(ta);
+          const xb = X(tb);
+          const q = `M${r1(xa)} ${r1(Y(ta, va))}L${r1(xb)} ${r1(Y(tb, va))}L${r1(xb)} ${r1(Y(tb, vb))}L${r1(xa)} ${r1(Y(ta, vb))}Z`;
+          if (hash(side, j, c, 1) < p) {
+            const tone = hash(side, j, c, 2);
+            d[tone < 0.12 ? 'hot' : tone < 0.45 ? 'lit1' : tone < 0.75 ? 'lit2' : 'lit3'] += q;
+          } else {
+            d.dark += q;
+          }
+        }
+      }
+
+      const g = this.grads[side];
+      g.setAttribute('x1', nearX);
+      g.setAttribute('x2', farX);
+      g.setAttribute('y1', 0);
+      g.setAttribute('y2', 0);
+    }
+
+    // the building at the far end of the street, seen above and below the card (never behind
+    // it, since the card is see-through). Its windows are anchored to the card so they move with it.
+    {
+      const top = Math.min(0, i);
+      const bottom = Math.max(H, i + ih);
+      const cw = mobile ? 10 : 14;
+      const ch = mobile ? 13 : 18;
+      const cols = Math.floor((W - 2 * s) / cw);
+      const x0 = s + (W - 2 * s - cols * cw) / 2;
+      for (const [ya, yb] of [[top, i], [i + ih, bottom]]) {
+        if (yb - ya < 0.5) continue;
+        d.end += `M${r1(s)} ${r1(ya)}L${r1(W - s)} ${r1(ya)}L${r1(W - s)} ${r1(yb)}L${r1(s)} ${r1(yb)}Z`;
+        const ra = Math.floor((Math.max(ya, viewTop) - i) / ch);
+        const rb = Math.ceil((Math.min(yb, viewBottom) - i) / ch);
+        for (let row = ra; row < rb; row++) {
+          const y = i + row * ch + ch * 0.25;
+          if (y < ya || y + ch * 0.5 > yb) continue;
+          for (let c = 0; c < cols; c++) {
+            if (hash(5, row, c, 9) > 0.16) continue;
+            d.endLit += `M${r1(x0 + c * cw + cw * 0.29)} ${r1(y)}h${r1(cw * 0.42)}v${r1(ch * 0.5)}h${r1(-cw * 0.42)}Z`;
+          }
+        }
+      }
+    }
+
+    for (const key in d) this.paths[key].setAttribute('d', d[key]);
+  }
+}
+
+const section = document.querySelector('.s-about');
+if (section) new AboutWalls(section);

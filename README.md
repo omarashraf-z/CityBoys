@@ -12,6 +12,7 @@ assets/js/              page scripts (ES modules)
   main.js               smooth scroll (Lenis) + page setup
   site-head.js          header, nav, contrast toggle
   skyline.js            night-city skyline in the hero (canvas; colours/sizes in CONFIG at the top)
+  about-walls.js        About section: the building walls (windows) on both sides of the card
   hero.js about.js work.js work-item.js cta.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
   contact-form.js       "Let's Work" form (sends through EmailJS)
@@ -29,8 +30,10 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 - **Colors / fonts**: `assets/css/style.css`. The hero skyline builds its palette from the `--color-*`
   variables there (sky = `--color-primary`, buildings = `--color-secondary`), so it follows the
   contrast toggle.
-- **Hero skyline** (layers, parallax, title size, intro timing): the `CONFIG` object at the top of
-  `assets/js/skyline.js`.
+- **Hero skyline** (layers, parallax, title size, intro timing, scroll zoom): the `CONFIG` object at
+  the top of `assets/js/skyline.js`.
+- **About walls** (floor height, window columns, lit share, perspective): the `CONFIG` object at the
+  top of `assets/js/about-walls.js`.
 - The JavaScript files are the original minified build output, so they're harder to edit by hand.
 
 ## Running locally
