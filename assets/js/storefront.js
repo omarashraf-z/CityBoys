@@ -6,12 +6,13 @@
  * studio, and a glass door. Clicking the door (or the email plate) swings it open and
  * opens the contact form (contact-form.js listens for "contact:open").
  *
- * This script draws the building's upper floors above the shop (in the same style as the
- * Gigs facade, gigs-facade.js), turns the neon on when the section comes into view, and
+ * This script draws the building's upper floors above the shop (in the same downtown Cairo
+ * style as the Gigs facade, gigs-facade.js, and cairo-facade.js), turns the neon on when the section comes into view, and
  * opens the door. Everything else is markup in index.html and the .sf rules in style.css.
  */
 
 import { E as emitter } from './emitter.js';
+import { arch, archCorners, keystone, cornice, balcony, acUnit } from './cairo-facade.js';
 
 const CONFIG = {
   cols: 8,           // window columns across the facade, desktop (matches the Gigs facade)
@@ -42,7 +43,7 @@ class Storefront {
     this.door = el.querySelector('.js-sf-door');
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'mullion', 'mullionLit', 'frame', 'sill'];
+    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'mullion', 'mullionLit', 'corner', 'cornice', 'acBox', 'acGrille', 'frame', 'keystone', 'sill', 'balconyBox', 'balconyBars'];
     this.paths = {};
     for (const n of names) {
       const p = document.createElementNS(NS, 'path');
@@ -75,6 +76,7 @@ class Storefront {
     for (let r = 0; r < rows; r++) {
       const fy = H - (r + 1) * fh; // count floors up from the shop
       d.band += line(0, fy + fh, W, fy + fh);
+      d.cornice += cornice(0, W, fy + fh - Math.max(2, fh * 0.03) / 2, Math.max(2, fh * 0.03));
       for (let c = 0; c < cols; c++) {
         const w = cw * (mobile ? CONFIG.window.wMobile : CONFIG.window.w), h = fh * CONFIG.window.h;
         const x = c * cw + (cw - w) / 2, y = fy + fh * CONFIG.window.top;
@@ -92,8 +94,23 @@ class Storefront {
           if (hash(c, r, 6) < 0.6) d.shine += `M${r1(x + w * 0.15)} ${r1(y + h)}L${r1(x + w * 0.55)} ${r1(y)}h${r1(w * 0.16)}L${r1(x + w * 0.31)} ${r1(y + h)}Z`;
           d.mullion += line(x + w / 2, y, x + w / 2, y + h) + line(x, tY, x + w, tY);
         }
-        d.frame += rect(x, y, w, h) + line(x - w * 0.04, y - fh * 0.05, x + w * 1.04, y - fh * 0.05);
-        d.sill += rect(x - w * 0.08, y + h, w * 1.16, Math.max(2, fh * 0.035));
+        // downtown Cairo, like the rest of the building: arched tops, balconies, AC units
+        d.corner += archCorners(x, y, w);
+        d.frame += arch(x, y, w, h);
+        d.keystone += keystone(x, y, w);
+        if (r % 2 === 0 && hash(c, r, 7) < 0.55) {
+          const b = balcony(x, y, w, h, fh);
+          d.balconyBox += b.box;
+          d.balconyBars += b.bars;
+        } else {
+          d.sill += rect(x - w * 0.08, y + h, w * 1.16, Math.max(2, fh * 0.035));
+        }
+        const gap = cw - w, aw = Math.min(gap * 0.62, w * 0.32);
+        if (hash(c, r, 8) < 0.2 && c < cols - 1) {
+          const a = acUnit(x + w + gap * 0.14, y + h * 0.42, aw, aw * 0.62);
+          d.acBox += a.box;
+          d.acGrille += a.grille;
+        }
       }
     }
     for (const k in d) this.paths[k].setAttribute('d', d[k]);

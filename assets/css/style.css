@@ -204,3 +204,17 @@ a-skyline .a-skyline__dusk{--ramp:calc((.08 + var(--skyline-p,0) * 1.6) * 100%);
 html:not(.theme-contrasted) .s__workers .w-tag.w-onwall{fill:var(--cb-asphalt);stroke:var(--cb-dust)}
 html:not(.theme-contrasted) .s__workers .w-drip.w-onwall{stroke:var(--cb-asphalt)}
 html:not(.theme-contrasted) .s__workers .w-fabric{fill:var(--cb-burnt)}
+/* downtown Cairo details on the building fronts (cairo-facade.js): Gigs facade and the floors above the shop */
+.s__facade__corner{fill:var(--color-building)}
+.s__facade__cornice{fill:color-mix(in srgb,var(--color-building) 82%,var(--color-primary))}
+.s__facade__keystone{fill:var(--color-primary);fill-opacity:.32}
+.s__facade__balcony-box{fill:var(--color-building);stroke:var(--color-primary);stroke-opacity:.32;stroke-width:1}
+.s__facade__balcony-bars{fill:none;stroke:var(--color-primary);stroke-opacity:.32;stroke-width:1}
+.s__facade__ac-box{fill:color-mix(in srgb,var(--color-building) 74%,var(--color-primary))}
+.s__facade__ac-grille{fill:none;stroke:var(--color-building);stroke-width:1}
+.s__facade__laundry-line{fill:none;stroke:var(--color-primary);stroke-opacity:.4;stroke-width:1}
+.s__facade__cloth-orange{fill:var(--cb-orange)}.s__facade__cloth-golden{fill:var(--cb-golden)}
+.s__facade__cloth-dust{fill:var(--cb-dust)}.s__facade__cloth-burnt{fill:var(--cb-burnt)}
+.s__walls__cornice{fill:none;stroke:var(--color-primary);stroke-opacity:.14;stroke-width:1.5}
+.s__walls__ac{fill:color-mix(in srgb,var(--color-building) 74%,var(--color-primary))}
+.s__walls__rail{fill:none;stroke:var(--color-primary);stroke-opacity:.28;stroke-width:1}

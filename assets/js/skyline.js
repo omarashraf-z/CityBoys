@@ -63,7 +63,8 @@ const CONFIG = {
     titleDelay: 1.8,   // when the title fades/slides in
   },
   // the City Boys building in the middle: a downtown Cairo block with CITY BOYS in lit
-  // letters on a steel frame on its roof
+  // letters on a steel frame on its roof (the whole skyline follows its style: arched windows,
+  // cornices, balconies, mansard roofs, satellite dishes)
   landmark: {
     width: 0.19, min: 170, max: 320,     // building width: share of the hero's width, clamped (px)
     widthMobile: 0.4, minMobile: 130,    // …on phones
@@ -74,7 +75,6 @@ const CONFIG = {
     ac: 0.22,                            // share of windows with an AC unit beside them
     sign: { width: 1.4, widthMobile: 1.6, text: 'CITY BOYS' }, // the rooftop letters: width in building widths
     orange: '#ff5411',                   // Street Orange: the letters
-    bulb: '#ffbd10',                     // Golden Amber: the bulbs around each letter
     laundry: ['#ff5411', '#ffbd10', '#f2eee6', '#72220c'], // clothes on the lines (brand palette)
     lightDelay: 0.05,                    // after the building has risen, the letters light up one by one…
     lightStep: 0.12,                     // …this many seconds apart
@@ -151,6 +151,16 @@ function readPalette() {
     halo: bg,            // soft halo behind the title so it separates from the buildings
     scroll: bg,          // scroll hint sits over the ink front layer
   };
+}
+
+/** Adds a window with a round top to the current path: x, y = top left, w × h including the arch. */
+function archWin(ctx, x, y, w, h) {
+  const r = w / 2;
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + r);
+  ctx.arc(x + r, y + r, r, Math.PI, 0);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
 }
 
 // ── element ───────────────────────────────────────────────────────────────────
@@ -349,12 +359,13 @@ class Skyline extends HTMLElement {
 
       // window size for this layer
       const wt = CONFIG.windowLayers > 1 ? winIdx / (CONFIG.windowLayers - 1) : 1;
-      const ww = lerp(1.6, 3.6, clamp(wt, 0, 1)) * Math.max(s, 0.75);
-      const wh = ww * 1.5;
-      const cw = ww * 2.1;
-      const ch = wh * 1.8;
+      const ww = lerp(2, 4.4, clamp(wt, 0, 1)) * Math.max(s, 0.75);
+      const wh = ww * 1.7;   // tall arched windows, like downtown Cairo
+      const cw = ww * 2.15;
+      const ch = wh * 1.75;
 
       const wrnd = mulberry32(CONFIG.seed + 101 + i);
+      const crnd = mulberry32(CONFIG.seed + 404 + i); // Cairo rooftop details
       let x = -PAD;
       while (x < W + PAD) {
         let w = Math.round(lerp(lerp(18, 60, t), lerp(48, 140, t), rnd()) * s);
@@ -383,6 +394,18 @@ class Skyline extends HTMLElement {
             b.rects.push({ x: nx, y: ny, w: nw, h: nh + 1 });
             bx = nx; bw = nw; by = ny;
           }
+        }
+
+        // downtown Cairo rooftops: a mansard roof on some flat tops, satellite dishes on others
+        if (i > 0 && b.rects.length === 1 && crnd() < 0.38 && w > 22 * s) {
+          const mh = Math.round(clamp(w * 0.2, 5 * s, 24 * s));
+          const inset = Math.round(w * 0.14);
+          b.roof = { x, w, y: top, h: mh, inset };
+          bx = x + inset; bw = w - inset * 2; by = top - mh;
+        }
+        if (i > 0 && crnd() < 0.28 && bw > 14 * s) {
+          const r = lerp(2.2, 4.2, t) * Math.max(s, 0.8);
+          b.dish = { x: Math.round(bx + bw * lerp(0.2, 0.8, crnd())), y: by - r * 0.9, r };
         }
 
         // antenna with a slow blinking light
@@ -520,7 +543,7 @@ class Skyline extends HTMLElement {
     dishes.push({ x: x + w * 0.1, y: mansard.y + mh * 0.3, s: ww * 0.32 }, { x: x + w * 0.9, y: mansard.y + mh * 0.38, s: ww * 0.28 });
     for (const b of balconies.slice(1, 3)) dishes.push({ x: b.x + b.w * 0.85, y: b.y - b.rail * 0.9, s: ww * 0.26 });
 
-    // the rooftop letters: one dark panel per letter, ringed with bulbs, on a steel frame
+    // the rooftop letters: one dark panel per letter, on a steel frame
     const text = L.sign.text;
     const sw = w * (mobile ? L.sign.widthMobile : L.sign.width);
     const nLetters = text.replace(/ /g, '').length;
@@ -532,23 +555,14 @@ class Skyline extends HTMLElement {
     let px = W / 2 - sw / 2, li = 0;
     for (const ch of text) {
       if (ch === ' ') { px += pw * 0.6 + gap; continue; }
-      // bulbs around the panel's edge
-      const bulbs = [];
-      const inset = pw * 0.13, step = pw * 0.2;
-      const bx0 = px + inset, by0 = sy + inset, bw = pw - inset * 2, bh = ph - inset * 2;
-      const nx = Math.max(2, Math.round(bw / step)), ny = Math.max(2, Math.round(bh / step));
-      for (let i = 0; i < nx; i++) bulbs.push([bx0 + (bw * i) / nx, by0]);
-      for (let i = 0; i < ny; i++) bulbs.push([bx0 + bw, by0 + (bh * i) / ny]);
-      for (let i = 0; i < nx; i++) bulbs.push([bx0 + bw - (bw * i) / nx, by0 + bh]);
-      for (let i = 0; i < ny; i++) bulbs.push([bx0, by0 + bh - (bh * i) / ny]);
-      panels.push({ ch, x: px, y: sy, i: li++, bulbs });
+      panels.push({ ch, x: px, y: sy, i: li++ });
       px += pw + gap;
     }
 
     const delay = (CONFIG.layers - 1) * CONFIG.intro.layerStagger + 0.12 + rnd() * 0.05;
     this.landmark = {
       x, w, top, fh, ww, wh, wins, balconies, acs, lines, dishes, mansard, dormers,
-      sign: { x: W / 2 - sw / 2, y: sy, w: sw, pw, ph, frameH, panels, bulbR: Math.max(0.9, pw * 0.055) },
+      sign: { x: W / 2 - sw / 2, y: sy, w: sw, pw, ph, frameH, panels },
       // rises with the front layer in the intro, then the letters light up one by one
       drop: H - sy + 8,
       delay,
@@ -572,8 +586,10 @@ class Skyline extends HTMLElement {
       ctx.clearRect(-PAD, 0, W + 2 * PAD, H + PADY);
       const dark = rgba(mix(p.buildings[i], p.window, 0.08));
       layer.darkWin = dark;
+      layer.ledge = rgba(mix(p.buildings[i], p.window, 0.16));
       for (const b of layer.buildings) {
         for (const g of b.grids) {
+          this.drawLedges(ctx, g, 0, 0, layer);
           for (let k = 0; k < g.state.length; k++) {
             const x = g.x + (k % g.cols) * g.cw;
             const y = g.y + Math.floor(k / g.cols) * g.ch;
@@ -582,7 +598,9 @@ class Skyline extends HTMLElement {
             } else {
               ctx.fillStyle = dark;
             }
-            ctx.fillRect(x, y, g.ww, g.wh);
+            ctx.beginPath();
+            archWin(ctx, x, y, g.ww, g.wh);
+            ctx.fill();
           }
         }
       }
@@ -890,21 +908,21 @@ class Skyline extends HTMLElement {
       }
     }
     ctx.stroke();
-    // which letters are lit (one by one after the intro), and the bulbs' gentle chase
+    // which letters are lit: one by one after the intro
     const litUpTo = still || this.introDone && T > m.lightAt + 3 ? 99 : Math.floor((T - m.lightAt) / L.lightStep);
-    const orange = parseColor(L.orange), bulbC = parseColor(L.bulb);
+    const orange = parseColor(L.orange);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const size = S.ph * 0.7;
     ctx.font = `900 ${size}px "Inter Tight", "Arial Black", sans-serif`;
     for (const pnl of S.panels) {
       const on = pnl.i <= litUpTo;
-      // soft glow behind a lit letter
+      // a faint orange glow behind a lit letter
       if (on) {
-        const gx = pnl.x + S.pw / 2, gy = pnl.y + S.ph / 2, gr = S.ph * 0.95;
+        const gx = pnl.x + S.pw / 2, gy = pnl.y + S.ph / 2, gr = S.ph * 0.9;
         const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
-        g.addColorStop(0, rgba(bulbC, 0.28));
-        g.addColorStop(1, rgba(bulbC, 0));
+        g.addColorStop(0, rgba(orange, 0.16));
+        g.addColorStop(1, rgba(orange, 0));
         ctx.fillStyle = g;
         ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
       }
@@ -915,16 +933,6 @@ class Skyline extends HTMLElement {
       ctx.strokeRect(pnl.x, pnl.y, S.pw, S.ph);
       ctx.fillStyle = on ? L.orange : rgba(mix(inkC, orange, 0.35));
       ctx.fillText(pnl.ch, pnl.x + S.pw / 2, pnl.y + S.ph / 2 + size * 0.36);
-      pnl.bulbs.forEach(([bx, by], k) => {
-        let a;
-        if (!on) a = 0;
-        else if (still) a = 1;
-        else a = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(T * 5 - k * 0.9 - pnl.i * 0.7));
-        ctx.fillStyle = a > 0 ? rgba(mix(mix(inkC, bulbC, 0.4), bulbC, a)) : rgba(mix(inkC, bulbC, 0.22));
-        ctx.beginPath();
-        ctx.arc(bx, by, S.bulbR, 0, TAU);
-        ctx.fill();
-      });
     }
 
     // ── mansard roof with dormers ──
@@ -1100,6 +1108,17 @@ class Skyline extends HTMLElement {
       const r = done ? 0 : snap(this.rise(b));
       if (r >= b.drop) continue;
       for (const q of b.rects) ctx.rect(q.x + ox, q.y + oy + r, q.w, q.h);
+      if (b.roof) {
+        const m = b.roof, yy = m.y + oy + r + 0.5;
+        ctx.moveTo(m.x + m.inset + ox, yy - m.h); ctx.lineTo(m.x + m.w - m.inset + ox, yy - m.h);
+        ctx.lineTo(m.x + m.w + ox + 1, yy); ctx.lineTo(m.x + ox - 1, yy); ctx.closePath();
+      }
+      if (b.dish) {
+        const dd = b.dish;
+        ctx.moveTo(dd.x + ox + dd.r, dd.y + oy + r);
+        ctx.ellipse(dd.x + ox, dd.y + oy + r, dd.r, dd.r * 0.6, -0.5, 0, TAU);
+        ctx.rect(dd.x + ox - dd.r * 0.12, dd.y + oy + r, dd.r * 0.24, dd.r * 1.2);
+      }
       if (b.antenna) ctx.rect(b.antenna.x + ox, b.antenna.y + oy + r, b.antenna.w, b.antenna.h);
     }
     ctx.fill();
@@ -1131,7 +1150,9 @@ class Skyline extends HTMLElement {
         for (const w of layer.flickers) {
           if (!w.vis) continue;
           ctx.globalAlpha = w.a * A;
-          ctx.fillRect(w.x + ox, w.y + oy, w.w, w.h);
+          ctx.beginPath();
+          archWin(ctx, w.x + ox, w.y + oy, w.w, w.h);
+          ctx.fill();
         }
         ctx.globalAlpha = A;
       }
@@ -1184,15 +1205,16 @@ class Skyline extends HTMLElement {
     const grids = [];
     for (const b of layer.buildings) for (const g of b.grids) grids.push(g);
 
-    // dark windows: one path
+    // cornices and balconies, then the dark windows in one path
     ctx.globalAlpha = A;
+    for (const g of grids) this.drawLedges(ctx, g, ox, oy, layer);
     ctx.fillStyle = layer.darkWin;
     ctx.beginPath();
     for (const g of grids) {
       const { c0, c1, r0, r1 } = this.visibleCells(g, ox, oy, s);
       for (let row = r0; row <= r1; row++) {
         for (let c = c0; c <= c1; c++) {
-          if (g.state[row * g.cols + c] !== 1) ctx.rect(g.x + c * g.cw + ox, g.y + row * g.ch + oy, g.ww, g.wh);
+          if (g.state[row * g.cols + c] !== 1) archWin(ctx, g.x + c * g.cw + ox, g.y + row * g.ch + oy, g.ww, g.wh);
         }
       }
     }
@@ -1209,11 +1231,33 @@ class Skyline extends HTMLElement {
           if (g.state[k] !== 1) continue;
           if (g.hot[k] !== current) { current = g.hot[k]; ctx.fillStyle = colors[current]; }
           ctx.globalAlpha = g.alpha[k] * A;
-          ctx.fillRect(g.x + c * g.cw + ox, g.y + row * g.ch + oy, g.ww, g.wh);
+          ctx.beginPath();
+          archWin(ctx, g.x + c * g.cw + ox, g.y + row * g.ch + oy, g.ww, g.wh);
+          ctx.fill();
         }
       }
     }
     ctx.globalAlpha = A;
+  }
+
+  /** Downtown Cairo ledges on a window grid: a cornice under every other floor, balconies on the nearest layer. */
+  drawLedges(ctx, g, ox, oy, layer) {
+    const x0 = g.x - g.ww * 0.6 + ox, x1 = g.x + (g.cols - 1) * g.cw + g.ww * 1.6 + ox;
+    const t = Math.max(0.8, g.ww * 0.16);
+    ctx.fillStyle = layer.ledge;
+    for (let row = 1; row < g.rows; row += 2) {
+      const y = g.y + row * g.ch - (g.ch - g.wh) * 0.5 + oy;
+      ctx.fillRect(x0, y, x1 - x0, t);
+    }
+    if (layer.t < 1) return;
+    for (let row = 2; row < g.rows; row += 3) {
+      for (let c = 0; c < g.cols; c++) {
+        if (((c * 7 + row * 13 + g.cols) % 5) > 1) continue;
+        const x = g.x + c * g.cw + ox, y = g.y + row * g.ch + oy;
+        ctx.fillRect(x - g.ww * 0.25, y + g.wh * 0.72, g.ww * 1.5, t);
+        ctx.fillRect(x - g.ww * 0.25, y + g.wh, g.ww * 1.5, t * 1.4);
+      }
+    }
   }
 
   drawWindowLight(ctx, layer, ox, oy, s = 1, A = 1) {
@@ -1241,7 +1285,9 @@ class Skyline extends HTMLElement {
             const a = strength * fall * (g.state[row * g.cols + c] === 1 ? 0.9 : 0.5);
             if (a < 0.015) continue;
             ctx.globalAlpha = a;
-            ctx.fillRect(x + ox, y + oy, g.ww, g.wh);
+            ctx.beginPath();
+            archWin(ctx, x + ox, y + oy, g.ww, g.wh);
+            ctx.fill();
           }
         }
       }
