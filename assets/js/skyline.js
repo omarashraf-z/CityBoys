@@ -12,23 +12,22 @@
 
 const CONFIG = {
   // ── Colours ─────────────────────────────────────────────────────────────────
-  // Every hero colour is derived from these site variables (assets/css/style.css),
-  // read at runtime: change the theme and the hero re-colours itself.
+  // The hero uses the site's own two-colour themes, read live from assets/css/style.css:
+  //   contrasted theme → cream sky, ink buildings   (like the old wave lines)
+  //   orange theme     → orange sky, ink buildings
+  // The site's contrast toggle swaps --color-primary, and the hero follows.
   colors: {
     vars: {
-      dark: '--color-secondary', // darkest brand colour → sky top, all building shades
-      tint: '--color-shadow',    // brand shadow tone    → tints the sky toward the horizon
-      accent: '--color-accent',  // brand orange         → windows, horizon glow, cursor light, antenna lights
-      light: '--color-white',    // main light colour    → title, subtitle, scroll hint, stars
+      bg: '--color-primary',     // theme background (cream / orange) → sky, lit windows, scroll hint
+      ink: '--color-secondary',  // ink #160000 → buildings (full ink for the nearest layer), title, stars, antenna lights
+      light: '--color-white',    // #fff0eb → horizon glow and cursor light
     },
     // only used if a variable above is missing
-    fallback: { dark: '#160000', tint: '#540000', accent: '#ff5114', light: '#fff0eb' },
-    horizonTint: 0.55,   // horizon sky = dark mixed this far toward `tint`…
-    horizonWarmth: 0.12, // …then warmed this much by `accent`
-    farHaze: 0.82,       // farthest buildings = dark mixed this far toward the horizon colour
-    nearBlack: 0.55,     // nearest buildings  = dark mixed this far toward black
-    windowWarmth: 0.45,  // window light = accent mixed this far toward `light`
-    horizonGlow: 0.3,    // strength of the warm glow along the horizon
+    fallback: { bg: '#fff2ed', ink: '#160000', light: '#fff0eb' },
+    skyTopInk: 0.06,     // top of the sky: bg darkened this much toward ink
+    horizonLift: 0.35,   // horizon: bg lightened this much toward `light`
+    farInk: 0.2,         // farthest buildings = bg mixed this far toward ink (nearest = full ink)
+    horizonGlow: 0.3,    // strength of the light glow along the horizon
   },
 
   // ── Layout ──────────────────────────────────────────────────────────────────
@@ -37,7 +36,7 @@ const CONFIG = {
   windowLayers: 3,     // nearest layers that have windows
   centerDip: 0.7,      // how far the front layers dip in the centre to frame the title
   title: { vw: 7.5, maxPx: 54, top: 0.42 }, // size: 7.5vw capped at 54px; centre at 42% height
-  stars: 70,           // star count for a 1440×500 hero (scales with area)
+  stars: 16,           // twinkling ✦ stars for a 1440×500 hero (scales with area)
   windowLit: 0.16,     // share of windows that are lit
   flickerShare: 0.004, // share of windows that now and then flicker on/off
   haze: 0.3,           // street-level haze between layers
@@ -104,26 +103,27 @@ function readPalette() {
   const cs = getComputedStyle(document.documentElement);
   const base = {};
   for (const k in C.vars) base[k] = parseColor(cs.getPropertyValue(C.vars[k])) || parseColor(C.fallback[k]);
-  const { dark, tint, accent, light } = base;
+  const { bg, ink, light } = base;
 
-  const horizon = mix(mix(dark, tint, C.horizonTint), accent, C.horizonWarmth);
   const n = CONFIG.layers;
   const buildings = Array.from({ length: n }, (_, i) => {
-    const t = n > 1 ? i / (n - 1) : 1; // 0 = farthest, 1 = nearest
-    return mix(mix(dark, horizon, C.farHaze * Math.pow(1 - t, 1.3)), BLACK, C.nearBlack * t * t * t);
+    const t = n > 1 ? i / (n - 1) : 1; // 0 = farthest (hazy, close to the sky), 1 = nearest (full ink)
+    return mix(bg, ink, lerp(C.farInk, 1, Math.pow(t, 1.2)));
   });
-  const window = mix(accent, light, C.windowWarmth);
 
   return {
     key: JSON.stringify(base),
-    skyTop: dark,
-    skyHorizon: horizon,
+    skyTop: mix(bg, ink, C.skyTopInk),
+    skyHorizon: mix(bg, light, C.horizonLift),
     buildings,
-    window,
-    windowHot: mix(accent, light, C.windowWarmth + (1 - C.windowWarmth) * 0.45),
-    glow: accent,
-    text: light,
-    star: light,
+    window: bg,          // lit windows read as cut-outs in the theme colour
+    windowHot: light,    // brightest windows / cursor-lit windows
+    glow: light,         // horizon glow + cursor light
+    beacon: ink,         // antenna lights
+    star: ink,
+    text: ink,
+    halo: bg,            // soft halo behind the title so it separates from the buildings
+    scroll: bg,          // scroll hint sits over the ink front layer
   };
 }
 
@@ -223,7 +223,8 @@ class Skyline extends HTMLElement {
     const p = this.palette;
     this.style.setProperty('--skyline-sky', rgba(p.skyTop));
     this.style.setProperty('--skyline-text', rgba(p.text));
-    this.style.setProperty('--skyline-glow', rgba(p.glow, 0.35));
+    this.style.setProperty('--skyline-halo', rgba(p.halo, 0.9));
+    this.style.setProperty('--skyline-scroll', rgba(p.scroll));
   }
 
   waitForIntro() {
@@ -420,9 +421,9 @@ class Skyline extends HTMLElement {
     const count = Math.min(220, Math.round((CONFIG.stars * W * H) / (1440 * 500)));
     this.stars = Array.from({ length: count }, () => ({
       x: rnd() * W,
-      y: Math.pow(rnd(), 1.6) * H * 0.62,
-      r: lerp(0.4, 1.2, rnd() * rnd()),
-      a: lerp(0.25, 0.85, rnd()),
+      y: lerp(0.04, 0.5, Math.pow(rnd(), 1.4)) * H,
+      r: lerp(2, 5.5, rnd() * rnd()) * Math.max(s, 0.8),
+      a: lerp(0.45, 0.9, rnd()),
       sp: lerp(0.6, 2.2, rnd()),
       ph: rnd() * TAU,
     }));
@@ -651,10 +652,14 @@ class Skyline extends HTMLElement {
       b.fillStyle = rgba(p.star);
       const still = this.reduced.matches;
       for (const s of this.stars) {
-        const tw = still ? 0.8 : 0.55 + 0.45 * Math.sin(T * s.sp + s.ph);
-        b.globalAlpha = s.a * tw * starFade;
-        b.beginPath();
-        b.arc(s.x + sx, s.y + sy, s.r, 0, TAU);
+        const tw = still ? 0.8 : 0.5 + 0.5 * Math.sin(T * s.sp + s.ph);
+        const r = s.r * (0.45 + 0.55 * tw);
+        const x = s.x + sx, y = s.y + sy, k = r * 0.18;
+        b.globalAlpha = s.a * (0.5 + 0.5 * tw) * starFade;
+        b.beginPath(); // 4-point star, like the ✦ in the site's title
+        b.moveTo(x, y - r); b.lineTo(x + k, y - k); b.lineTo(x + r, y); b.lineTo(x + k, y + k);
+        b.lineTo(x, y + r); b.lineTo(x - k, y + k); b.lineTo(x - r, y); b.lineTo(x - k, y - k);
+        b.closePath();
         b.fill();
       }
       b.globalAlpha = 1;
@@ -682,7 +687,7 @@ class Skyline extends HTMLElement {
     if (light.i > 0.01) {
       const r = this.lightR * 1.6;
       const g = f.createRadialGradient(light.x, light.y, 0, light.x, light.y, r);
-      g.addColorStop(0, rgba(p.glow, CONFIG.light.glow * 0.45 * light.i));
+      g.addColorStop(0, rgba(p.glow, CONFIG.light.glow * 0.9 * light.i));
       g.addColorStop(1, rgba(p.glow, 0));
       f.globalCompositeOperation = 'source-atop';
       f.fillStyle = g;
@@ -699,7 +704,7 @@ class Skyline extends HTMLElement {
     g.addColorStop(0, rgba(p.glow, CONFIG.light.glow * light.i));
     g.addColorStop(0.5, rgba(p.glow, CONFIG.light.glow * 0.3 * light.i));
     g.addColorStop(1, rgba(p.glow, 0));
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = g;
     ctx.fillRect(light.x - r, light.y - r, r * 2, r * 2);
     ctx.globalCompositeOperation = 'source-over';
@@ -759,8 +764,7 @@ class Skyline extends HTMLElement {
 
     // antenna lights, slowly blinking
     const T = this.time;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgba(p.glow);
+    ctx.fillStyle = rgba(p.beacon);
     for (const b of layer.buildings) {
       const a = b.antenna;
       if (!a) continue;
@@ -769,7 +773,7 @@ class Skyline extends HTMLElement {
       const blink = this.reduced.matches ? 0.6 : Math.pow(0.5 + 0.5 * Math.sin((T * TAU) / a.period + a.phase), 4);
       const x = a.x + a.w / 2 + ox;
       const y = a.y + oy + (done ? 0 : this.rise(b));
-      ctx.globalAlpha = blink * vis * 0.3;
+      ctx.globalAlpha = blink * vis * 0.15;
       ctx.beginPath();
       ctx.arc(x, y, a.r * 3.2, 0, TAU);
       ctx.fill();
@@ -788,7 +792,6 @@ class Skyline extends HTMLElement {
     const lx = light.x - ox;
     const ly = light.y - oy;
     const strength = light.i * CONFIG.light.windowBoost * layer.lightStrength;
-    ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = rgba(p.windowHot);
     for (const b of layer.buildings) {
       if (b.x1 < lx - R || b.x0 > lx + R) continue;

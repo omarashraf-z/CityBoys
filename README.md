@@ -27,7 +27,8 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   attribute holding its caption, description, main photo and `extraImages` (paths like `assets/images/7.jpg`).
 - **Photos**: replace files in `assets/images/` (keep the same names, or update the paths in `index.html`).
 - **Colors / fonts**: `assets/css/style.css`. The hero skyline builds its palette from the `--color-*`
-  variables there (`--color-accent` is its window/glow colour), so theme changes carry over.
+  variables there (sky = `--color-primary`, buildings = `--color-secondary`), so it follows the
+  contrast toggle.
 - **Hero skyline** (layers, parallax, title size, intro timing): the `CONFIG` object at the top of
   `assets/js/skyline.js`.
 - The JavaScript files are the original minified build output, so they're harder to edit by hand.
