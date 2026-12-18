@@ -11,12 +11,12 @@ assets/css/style.css    styles
 assets/js/              page scripts (ES modules)
   main.js               smooth scroll (Lenis) + page setup
   site-head.js          header, nav, contrast toggle
-  waves.js              animated line waves in the hero
+  skyline.js            night-city skyline in the hero (canvas; colours/sizes in CONFIG at the top)
   hero.js about.js work.js work-item.js cta.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
   contact-form.js       "Let's Work" form (sends through EmailJS)
   gsap.js scroll-trigger.js ticker.js emitter.js   animation libraries
-assets/fonts/           Bigger Display, PP Editorial New, PP Fraktion Mono
+assets/fonts/           Bigger Display, PP Editorial New, PP Fraktion Mono, Syne (hero skyline title)
 assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 ```
 
@@ -26,7 +26,11 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 - **Gig projects**: each project is an `<a-work>` element in `index.html` with a `data-project`
   attribute holding its caption, description, main photo and `extraImages` (paths like `assets/images/7.jpg`).
 - **Photos**: replace files in `assets/images/` (keep the same names, or update the paths in `index.html`).
-- **Colors / fonts**: `assets/css/style.css`.
+- **Colors / fonts**: `assets/css/style.css`. The hero skyline builds its palette from the `--color-*`
+  variables there (sky = `--color-primary`, buildings = `--color-secondary`), so it follows the
+  contrast toggle.
+- **Hero skyline** (layers, parallax, title size, intro timing): the `CONFIG` object at the top of
+  `assets/js/skyline.js`.
 - The JavaScript files are the original minified build output, so they're harder to edit by hand.
 
 ## Running locally
@@ -49,7 +53,7 @@ When you move to a new domain, update the `canonical`, `og:url` and `og:image` t
 
 ## Notes
 
-- The fonts are commercial (Pangram Pangram). Check the license allows hosting them before going live.
+- The fonts are commercial (Pangram Pangram), except Syne, which is free (SIL Open Font License). Check the license allows hosting them before going live.
 - The contact form sends through EmailJS using the original account's service/template IDs in
   `assets/js/contact-form.js`. If you don't have access to that EmailJS account, swap in your own IDs.
 - The "Who We Are" items reference a star mask image at `assets/css/images/asset-star.svg`, which was
