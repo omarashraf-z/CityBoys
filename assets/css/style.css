@@ -198,3 +198,9 @@ a-skyline .a-skyline__dusk{--ramp:calc((.08 + var(--skyline-p,0) * 1.6) * 100%);
 @font-face{font-family:"Inter Tight";src:url(../fonts/InterTight-Black.woff2) format("woff2");font-weight:900;font-style:normal;font-display:swap}
 /* the name now lives on the billboard; the title stays in the page for screen readers and search */
 .a-skyline__title{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important}
+.s__workers .w-floor{fill:var(--cb-smoke);opacity:.3}
+.s__workers .w-faint{opacity:.32}
+/* orange theme: the walls are orange, so what sits on them can't be orange (brand rule: never orange on orange) */
+html:not(.theme-contrasted) .s__workers .w-tag.w-onwall{fill:var(--cb-asphalt);stroke:var(--cb-dust)}
+html:not(.theme-contrasted) .s__workers .w-drip.w-onwall{stroke:var(--cb-asphalt)}
+html:not(.theme-contrasted) .s__workers .w-fabric{fill:var(--cb-burnt)}
