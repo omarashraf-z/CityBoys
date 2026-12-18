@@ -19,11 +19,11 @@ const CONFIG = {
   colors: {
     vars: {
       bg: '--color-primary',     // theme background (cream / orange) → sky, lit windows, scroll hint
-      ink: '--color-secondary',  // ink #160000 → buildings (full ink for the nearest layer), title, stars, antenna lights
+      ink: '--color-building',   // neutral black #141414 → buildings (full black for the nearest layer), title, stars, antenna lights
       light: '--color-white',    // #fff0eb → horizon glow and cursor light
     },
     // only used if a variable above is missing
-    fallback: { bg: '#fff2ed', ink: '#160000', light: '#fff0eb' },
+    fallback: { bg: '#fff2ed', ink: '#141414', light: '#fff0eb' },
     skyTopInk: 0.06,     // top of the sky: bg darkened this much toward ink
     horizonLift: 0.35,   // horizon: bg lightened this much toward `light`
     farInk: 0.2,         // farthest buildings = bg mixed this far toward ink (nearest = full ink)
@@ -60,6 +60,7 @@ const CONFIG = {
     titleDelay: 1.8,   // when the title fades/slides in
   },
   scroll: {
+    wallsRise: 1.35,   // how fast the About towers rise up the sides of the skyline (higher = sooner)
     zoom: 2,           // extra scale of the nearest layer once the hero has scrolled away (1 + 2 = 3×)
     fadeBack: 0.9,     // how much the far layers fade into the sky while zooming in
   },
@@ -598,6 +599,9 @@ class Skyline extends HTMLElement {
     if (sp !== this.scrollP) {
       this.scrollP = sp;
       this.style.setProperty('--skyline-p', sp.toFixed(4));
+      // the About section's towers rise up the sides of the skyline (drawn by about-walls.js)
+      const w = clamp(sp * CONFIG.scroll.wallsRise, 0, 1);
+      this.style.setProperty('--skyline-walls', `${(this.H * w * w * (3 - 2 * w)).toFixed(1)}px`);
     }
     this.zoomP = sp * sp * (3 - 2 * sp);
 

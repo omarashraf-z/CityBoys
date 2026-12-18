@@ -7,6 +7,10 @@
  * It redraws each time about.js moves the corridor (the "gridupdate" event), so the walls
  * stay locked to the card while you scroll.
  *
+ * The same towers continue upward into the hero: an overlay inside <a-skyline> shows the part
+ * above the section, and skyline.js reveals it from the bottom as you scroll, so the towers
+ * rise up the sides of the skyline and carry on, unbroken, into the About section.
+ *
  * Colours come from the site's variables in assets/css/style.css (.s__walls rules), so the
  * walls follow the contrast toggle like the rest of the page.
  */
@@ -37,50 +41,57 @@ function hash(a, b, c, salt) {
 class AboutWalls {
   constructor(section) {
     this.el = section;
-    this.svg = section.querySelector('.js-walls');
-    if (!this.svg) return;
-    this.build();
+    const main = section.querySelector('.js-walls');
+    if (!main) return;
+    this.ext = document.querySelector('.js-walls-ext'); // overlay in the skyline, directly above
+    this.layers = [main, this.ext].filter(Boolean).map((svg, n) => this.build(svg, n));
     this.measure();
     this.el.addEventListener('gridupdate', e => this.draw(e.detail));
     window.addEventListener('resize', () => this.measure(), { passive: true });
     window.addEventListener('load', () => this.measure(), { once: true });
   }
 
-  build() {
-    const make = (tag, attrs, parent = this.svg) => {
+  build(svg, n) {
+    const make = (tag, attrs, parent = svg) => {
       const n = document.createElementNS(NS, tag);
       for (const k in attrs) n.setAttribute(k, attrs[k]);
       parent.appendChild(n);
       return n;
     };
     const defs = make('defs', {});
-    this.grads = ['left', 'right'].map(side => {
-      const g = make('linearGradient', { id: `about-walls-haze-${side}`, gradientUnits: 'userSpaceOnUse' }, defs);
+    const root = make('g', {}); // shifted down in the overlay so both share section coordinates
+    const grads = ['left', 'right'].map(side => {
+      const g = make('linearGradient', { id: `about-walls-haze-${side}-${n}`, gradientUnits: 'userSpaceOnUse' }, defs);
       make('stop', { offset: '0', 'stop-opacity': '0' }, g);
       make('stop', { offset: '0.55', 'stop-opacity': '0.12' }, g);
       make('stop', { offset: '1', 'stop-opacity': '0.42' }, g);
       return g;
     });
-    this.paths = {
-      end: make('path', { class: 's__walls__end' }),
-      endLit: make('path', { class: 's__walls__end-lit' }),
-      wall: make('path', { class: 's__walls__wall' }),
-      dark: make('path', { class: 's__walls__win' }),
-      lit1: make('path', { class: 's__walls__lit s__walls__lit--1' }),
-      lit2: make('path', { class: 's__walls__lit s__walls__lit--2' }),
-      lit3: make('path', { class: 's__walls__lit s__walls__lit--3' }),
-      hot: make('path', { class: 's__walls__hot' }),
-      hazeL: make('path', { fill: 'url(#about-walls-haze-left)' }),
-      hazeR: make('path', { fill: 'url(#about-walls-haze-right)' }),
+    const paths = {
+      end: make('path', { class: 's__walls__end' }, root),
+      endLit: make('path', { class: 's__walls__end-lit' }, root),
+      wall: make('path', { class: 's__walls__wall' }, root),
+      dark: make('path', { class: 's__walls__win' }, root),
+      lit1: make('path', { class: 's__walls__lit s__walls__lit--1' }, root),
+      lit2: make('path', { class: 's__walls__lit s__walls__lit--2' }, root),
+      lit3: make('path', { class: 's__walls__lit s__walls__lit--3' }, root),
+      hot: make('path', { class: 's__walls__hot' }, root),
+      hazeL: make('path', { fill: `url(#about-walls-haze-left-${n})` }, root),
+      hazeR: make('path', { fill: `url(#about-walls-haze-right-${n})` }, root),
     };
+    return { svg, root, grads, paths, isExt: n === 1 };
   }
 
   measure() {
     this.docTop = this.el.getBoundingClientRect().top + window.scrollY;
+    // how far the towers continue above the section (the overlay's height)
+    this.extH = this.ext ? this.ext.getBoundingClientRect().height : 0;
+    if (this.last) this.draw(this.last);
   }
 
   /** @param b about.js's bounding: width, height, innerWidth, innerHeight, offsetY */
   draw(b) {
+    this.last = b;
     const W = b.width;
     const H = b.height;
     const iw = b.innerWidth;
@@ -108,7 +119,7 @@ class AboutWalls {
       const Y = (t, v) => { const ny = v * H; return ny + (i + v * ih - ny) * f(t); };
 
       // the facades run the full height of the section, so no gap opens at the top or bottom
-      const top = Math.min(0, i);
+      const top = Math.min(-this.extH, i);
       const bottom = Math.max(H, i + ih);
       const poly = `M${r1(nearX)} ${r1(top)}L${r1(farX)} ${r1(top)}L${r1(farX)} ${r1(bottom)}L${r1(nearX)} ${r1(bottom)}Z`;
       d.wall += poly;
@@ -145,11 +156,13 @@ class AboutWalls {
         }
       }
 
-      const g = this.grads[side];
-      g.setAttribute('x1', nearX);
-      g.setAttribute('x2', farX);
-      g.setAttribute('y1', 0);
-      g.setAttribute('y2', 0);
+      for (const layer of this.layers) {
+        const g = layer.grads[side];
+        g.setAttribute('x1', nearX);
+        g.setAttribute('x2', farX);
+        g.setAttribute('y1', 0);
+        g.setAttribute('y2', 0);
+      }
     }
 
     // the building at the far end of the street, seen above and below the card (never behind
@@ -177,7 +190,13 @@ class AboutWalls {
       }
     }
 
-    for (const key in d) this.paths[key].setAttribute('d', d[key]);
+    for (const layer of this.layers) {
+      if (layer.isExt) {
+        layer.root.setAttribute('transform', `translate(0 ${r1(this.extH)})`);
+        d.end = d.endLit = ''; // the street's far end belongs to the About section only
+      }
+      for (const key in d) layer.paths[key].setAttribute('d', d[key]);
+    }
   }
 }
 
