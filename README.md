@@ -22,7 +22,7 @@ assets/js/              page scripts (ES modules)
   contact-form.js       "Let's Work" form (sends through EmailJS)
   gsap.js scroll-trigger.js ticker.js emitter.js   animation libraries
 assets/fonts/           Bigger Display, PP Editorial New, PP Fraktion Mono, Syne (room neon sign),
-                        Inter Tight Black (hero billboard; SIL Open Font License)
+                        Inter Tight Black (hero rooftop letters; SIL Open Font License)
 assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 ```
 
@@ -35,8 +35,9 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 - **Colors / fonts**: `assets/css/style.css`. The hero skyline builds its palette from the `--color-*`
   variables there (sky = `--color-primary`, buildings = `--color-building`), so it follows the
   contrast toggle.
-- **Hero skyline** (layers, parallax, intro timing, scroll zoom, and the City Boys building with its
-  billboard: size, windows, billboard text, how far the scroll dives into it): the `CONFIG` object at
+- **Hero skyline** (layers, parallax, intro timing, scroll zoom, and the City Boys building: a downtown
+  Cairo block with lit CITY BOYS letters on its roof; size, windows, balconies, the sign's text and bulbs,
+  how far the scroll dives into it): the `CONFIG` object at
   the top of `assets/js/skyline.js`.
 - **About walls** (floor height, window columns, lit share, perspective, how far the dark reaches as
   About scrolls in from the hero): the `CONFIG` object at the top of `assets/js/about-walls.js`. How
