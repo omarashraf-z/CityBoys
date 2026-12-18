@@ -545,8 +545,6 @@ class GigsRoom {
       if (this.visible) { this.loadPrints(); this.play(); }
     }).observe(section);
     new MutationObserver(() => { this.readColors(); this.draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    window.addEventListener('resize', () => this.measure(), { passive: true });
-    window.addEventListener('load', () => this.measure(), { once: true });
     section.addEventListener('click', e => this.onClick(e));
     section.addEventListener('pointermove', e => { this.el.style.cursor = this.hitTest(e) ? 'pointer' : ''; }, { passive: true });
   }
@@ -597,12 +595,6 @@ class GigsRoom {
     };
   }
 
-  measure() {
-    const r = this.el.getBoundingClientRect();
-    this.docTop = r.top + window.scrollY;
-    this.height = this.el.offsetHeight;
-  }
-
   resize() {
     const W = this.canvas.clientWidth;
     const H = this.canvas.clientHeight;
@@ -614,7 +606,6 @@ class GigsRoom {
     this.canvas.width = Math.round(W * this.dpr);
     this.canvas.height = Math.round(H * this.dpr);
     this.f = Math.max(W * 0.6, H * 0.78); // focal length: ~80° wide on desktop
-    this.measure();
     this.draw();
   }
 
@@ -635,10 +626,12 @@ class GigsRoom {
    * easing into each slice of the wall so every print gets a moment in front of you.
    */
   update() {
+    // the section's place on screen, measured every frame: the page above it and the
+    // section's own height (set by work.js) can change after load. Same range as work.js's
+    // scroll timeline: from the section's top at 25% of the screen to its bottom at 75%.
     const vh = window.innerHeight;
-    const start = this.docTop - vh * 0.25;
-    const end = this.docTop + this.height - vh * 0.75;
-    const p = clamp((window.scrollY - start) / Math.max(1, end - start), 0, 1);
+    const r = this.el.getBoundingClientRect();
+    const p = clamp((vh * 0.25 - r.top) / Math.max(1, r.height - vh * 0.5), 0, 1);
     this.state = clamp(parseFloat(this.scene?.style.getPropertyValue('--state')) || 0, 0, 1);
     const u = clamp((p - CONFIG.turnFrom) / (CONFIG.turnTo - CONFIG.turnFrom), 0, 1);
     const s = u * CONFIG.slots, k = Math.floor(s), fr = s - k;
