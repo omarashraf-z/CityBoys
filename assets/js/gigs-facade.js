@@ -27,10 +27,8 @@ const CONFIG = {
     { job: 'photo', row: 1, side: -1, k: 1 },
     { job: 'styling', row: 1, side: 1, k: 1 },
     { job: 'film', row: 3, side: -1, k: 2 },
-    { job: 'direct', row: 3, side: 1, k: 0 },
-    { job: 'makeup', row: 5, side: -1, k: 0 },
-    { job: 'graffiti', row: 5, side: 1, k: 2 },
-    { job: 'design', row: 6, side: 1, k: 1 },
+    { job: 'graffiti', row: 4, side: 1, k: 0 },
+    { job: 'design', row: 5, side: -1, k: 0 },
   ],
   seed: 23,
   open: { from: 0.08, to: 0.5, angle: 1.75 }, // casements: when they open (share of the zoom in) and how far (radians)

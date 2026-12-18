@@ -184,27 +184,16 @@ a-skyline .a-skyline__dusk{--ramp:calc((.08 + var(--skyline-p,0) * 1.6) * 100%);
 
 /* brand palette (CityBoys identity): Street Orange, Asphalt, Dust, Burnt Amber, Golden Amber, Smoke */
 :root{--cb-orange:#ff5411;--cb-asphalt:#0a0a0a;--cb-dust:#f2eee6;--cb-burnt:#72220c;--cb-golden:#ffbd10;--cb-smoke:#8a857e}
-/* the crew at work in the Gigs building's windows (gigs-workers.js) */
+/* the crew at work in the Gigs building's windows: their props (gigs-workers.js); the crew are images */
 .s__workers .w-ink{fill:var(--cb-asphalt)}.s__workers .w-dust{fill:var(--cb-dust)}.s__workers .w-orange{fill:var(--cb-orange)}
 .s__workers .w-burnt{fill:var(--cb-burnt)}.s__workers .w-golden{fill:var(--cb-golden)}.s__workers .w-smoke{fill:var(--cb-smoke)}
 .s__workers .w-o{stroke:var(--cb-asphalt);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .s__workers .w-l{fill:none;stroke:var(--cb-asphalt);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .s__workers .w-thin{stroke-width:1}
-.s__workers .w-thin-fill{fill:none;stroke:var(--cb-dust);stroke-width:1.1;stroke-linecap:round}
-.s__workers .w-arm-o{fill:none;stroke:var(--cb-asphalt);stroke-width:7.4;stroke-linecap:round;stroke-linejoin:round}
-.s__workers .w-arm{fill:none;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round}
-.s__workers .w-sleeve-o{stroke-width:9.4;stroke-linecap:butt}.s__workers .w-sleeve{stroke-width:6.4;stroke-linecap:butt}
-.s__workers .w-arm-burnt{stroke:var(--cb-burnt)}.s__workers .w-arm-dust{stroke:var(--cb-dust)}.s__workers .w-arm-golden{stroke:var(--cb-golden)}
-.s__workers .w-arm-orange{stroke:var(--cb-orange)}.s__workers .w-arm-smoke{stroke:var(--cb-smoke)}.s__workers .w-arm-ink{stroke:var(--cb-asphalt)}
-.s__workers .w-burst{stroke:var(--cb-golden);stroke-width:1.8}
-.s__workers .w-tape{fill:none;stroke:var(--cb-golden);stroke-width:2.6;stroke-linecap:round}
-.s__workers .w-phones{fill:none;stroke:var(--cb-orange);stroke-width:3.4;stroke-linecap:round}
-.s__workers .w-halo{fill:none;stroke:var(--cb-golden);stroke-width:2.4}
-.s__workers .w-brush{stroke-width:2.2}
-.s__workers .w-shine{opacity:.35}
+
+
 .s__workers .w-drip{fill:none;stroke:var(--cb-orange);stroke-width:2.6;stroke-linecap:round}
 .s__workers .w-tag{stroke-width:1.8}
-.s__workers .w-room{fill:var(--color-primary)}
 /* Inter Tight Black: the brand's fallback for ZT Nature (SIL Open Font License), used on the hero billboard */
 @font-face{font-family:"Inter Tight";src:url(../fonts/InterTight-Black.woff2) format("woff2");font-weight:900;font-style:normal;font-display:swap}
 /* the name now lives on the billboard; the title stays in the page for screen readers and search */
