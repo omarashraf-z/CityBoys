@@ -24,6 +24,7 @@ const CONFIG = {
   window: { side: 0.18, top: 0.24, bottom: 0.16 }, // window margins inside each cell
   lit: 0.2,             // share of lit windows
   seed: 11,
+  dusk: 1.3,            // how far the dark reaches down from About's top, per pixel of the section still below the screen's top
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -43,12 +44,29 @@ class AboutWalls {
     this.el = section;
     const main = section.querySelector('.js-walls');
     if (!main) return;
-    this.ext = document.querySelector('.js-walls-ext'); // overlay in the skyline, directly above
+    this.ext = document.querySelector('.js-walls-ext'); // optional overlay continuing the towers above
     this.layers = [main, this.ext].filter(Boolean).map((svg, n) => this.build(svg, n));
     this.measure();
     this.el.addEventListener('gridupdate', e => this.draw(e.detail));
     window.addEventListener('resize', () => this.measure(), { passive: true });
     window.addEventListener('load', () => this.measure(), { once: true });
+
+    // coming from the hero, About rises out of the dark like Gigs does from About: its top edge
+    // stays the building colour while it is on screen, and that dark band shrinks to nothing
+    // as the section's top reaches the top of the screen
+    this.dusk = section.querySelector('.js-about-dusk');
+    if (this.dusk) {
+      this.duskTick = this.duskTick.bind(this);
+      new IntersectionObserver(([e]) => { this.duskOn = e.isIntersecting; if (this.duskOn) this.duskTick(); }, { rootMargin: '0px 0px 50% 0px' }).observe(section);
+    }
+  }
+
+  duskTick() {
+    if (!this.duskOn) return;
+    const top = this.el.getBoundingClientRect().top;
+    const ramp = Math.round(Math.max(0, top) * CONFIG.dusk + window.innerHeight * 0.02);
+    if (ramp !== this.ramp) { this.ramp = ramp; this.dusk.style.setProperty('--ramp', ramp + 'px'); }
+    requestAnimationFrame(this.duskTick);
   }
 
   build(svg, n) {

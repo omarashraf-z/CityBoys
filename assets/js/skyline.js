@@ -60,7 +60,6 @@ const CONFIG = {
     titleDelay: 1.8,   // when the title fades/slides in
   },
   scroll: {
-    wallsRise: 1.35,   // how fast the About towers rise up the sides of the skyline (higher = sooner)
     zoom: 2,           // extra scale of the nearest layer once the hero has scrolled away (1 + 2 = 3×)
     fadeBack: 0.9,     // how much the far layers fade into the sky while zooming in
   },
@@ -598,10 +597,8 @@ class Skyline extends HTMLElement {
     const sp = this.reduced.matches ? 0 : clamp(window.scrollY / Math.max(1, this.docTop + this.H), 0, 1);
     if (sp !== this.scrollP) {
       this.scrollP = sp;
+      // also drives the dark rising from the bottom as the hero leaves (.a-skyline__dusk in style.css)
       this.style.setProperty('--skyline-p', sp.toFixed(4));
-      // the About section's towers rise up the sides of the skyline (drawn by about-walls.js)
-      const w = clamp(sp * CONFIG.scroll.wallsRise, 0, 1);
-      this.style.setProperty('--skyline-walls', `${(this.H * w * w * (3 - 2 * w)).toFixed(1)}px`);
     }
     this.zoomP = sp * sp * (3 - 2 * sp);
 
