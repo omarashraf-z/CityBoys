@@ -15,12 +15,14 @@ assets/js/              page scripts (ES modules)
   about-walls.js        About section: the building walls (windows) on both sides of the card
   gigs-facade.js        Gigs section: the building facade and the big window whose panes swing open
   gigs-room.js          Gigs section: the round 3D gallery room behind that window (canvas)
+  gigs-workers.js       Gigs section: the crew at work in the building's windows (one drawing per job)
   storefront.js         "Let's Work" section: the studio shopfront at street level; its door opens the contact form
   hero.js about.js work.js work-item.js separator.js scrollbar.js
   project-detail.js     the Gigs pop-up with extra photos
   contact-form.js       "Let's Work" form (sends through EmailJS)
   gsap.js scroll-trigger.js ticker.js emitter.js   animation libraries
-assets/fonts/           Bigger Display, PP Editorial New, PP Fraktion Mono, Syne (hero skyline title)
+assets/fonts/           Bigger Display, PP Editorial New, PP Fraktion Mono, Syne (room neon sign),
+                        Inter Tight Black (hero billboard; SIL Open Font License)
 assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 ```
 
@@ -33,11 +35,14 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
 - **Colors / fonts**: `assets/css/style.css`. The hero skyline builds its palette from the `--color-*`
   variables there (sky = `--color-primary`, buildings = `--color-building`), so it follows the
   contrast toggle.
-- **Hero skyline** (layers, parallax, title size, intro timing, scroll zoom): the `CONFIG` object at
+- **Hero skyline** (layers, parallax, intro timing, scroll zoom, and the City Boys building with its
+  billboard: size, windows, billboard text, how far the scroll dives into it): the `CONFIG` object at
   the top of `assets/js/skyline.js`.
 - **About walls** (floor height, window columns, lit share, perspective, how far the dark reaches as
   About scrolls in from the hero): the `CONFIG` object at the top of `assets/js/about-walls.js`. How
   fast the skyline sinks into the dark is the `.a-skyline__dusk` rule in `style.css`.
+- **Gigs crew**: which job sits in which window is `jobs` in the facade's `CONFIG`; the drawings
+  themselves are in `assets/js/gigs-workers.js` (brand palette only, the `--cb-*` colours in `style.css`).
 - **Gigs facade** (window columns, floors, lit share, when the panes open, how far the dark reaches as
   it scrolls in from About): the `CONFIG` object at the top of `assets/js/gigs-facade.js`. The big window's size is the `.s__ruler` rule in `style.css`.
 - **Gigs room** (room size, print size, which wall slices hold prints, when the turn starts and ends,
