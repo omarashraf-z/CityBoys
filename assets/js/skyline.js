@@ -1,10 +1,12 @@
 /**
  * <a-skyline> — cinematic night-city skyline for the hero (replaces the old <a-waves> lines).
  *
- * Everything is procedural (no images). Two stacked canvases with the title between them:
+ * Everything is procedural (no images). Two stacked canvases:
  *   .js-back   sky, stars, horizon glow, cursor glow, far + middle building layers
- *   .js-title  "CITY BOYS" + subtitle (HTML text, so it stays crisp)
- *   .js-front  the nearest building layers, which pass in front of the title
+ *   .js-front  the nearest building layers, and the City Boys building in the middle with
+ *              the CITYBOYS billboard on its roof. Scrolling zooms into that building.
+ * The "City Boys" heading (.js-title) is kept in the page for screen readers and search,
+ * but hidden: the name is on the billboard.
  *
  * The intro starts when hero.js dispatches "introstart" on this element, with a
  * fallback once the page's intro overlay (.js-intro) is gone.
@@ -58,6 +60,19 @@ const CONFIG = {
     waveSpread: 0.5,   // centre → edges delay within a layer
     jitter: 0.12,      // random extra delay per building
     titleDelay: 1.8,   // when the title fades/slides in
+  },
+  // the City Boys building in the middle, with the billboard on its roof
+  landmark: {
+    width: 0.17, min: 150, max: 300,     // building width: share of the hero's width, clamped (px)
+    widthMobile: 0.36, minMobile: 120,   // …on phones
+    top: 0.43, topMobile: 0.5,           // its roof, as a share of the hero's height from the top
+    cols: 5, colsMobile: 4,              // window columns
+    lit: 0.42,                           // share of lit windows
+    board: { w: 1.22, h: 0.36, lift: 0.17 }, // billboard size and how high it stands, in building widths
+    text: 'CITYBOYS',
+    orange: '#ff5411',                   // Street Orange (brand); Asphalt on it
+    fill: 1.15,                          // when scrolled away, the building is this many screens wide
+    ease: 1.6,                           // >1: the dive starts gently, so the billboard stays in view a little longer
   },
   scroll: {
     zoom: 2,           // extra scale of the nearest layer once the hero has scrolled away (1 + 2 = 3×)
@@ -169,6 +184,7 @@ class Skyline extends HTMLElement {
     this.palette = readPalette();
     this.applyCssColors();
     this.resize();
+    document.fonts?.load('900 40px "Inter Tight"').then(() => this.draw(), () => {});
     this.bindEvents();
     this.waitForIntro();
   }
@@ -431,6 +447,8 @@ class Skyline extends HTMLElement {
       this.layers.push(layer);
     }
 
+    this.buildLandmark(rnd);
+
     // stars
     const count = Math.min(220, Math.round((CONFIG.stars * W * H) / (1440 * 500)));
     this.stars = Array.from({ length: count }, () => ({
@@ -441,6 +459,44 @@ class Skyline extends HTMLElement {
       sp: lerp(0.6, 2.2, rnd()),
       ph: rnd() * TAU,
     }));
+  }
+
+  /** The City Boys building: a tower in the middle of the skyline with the billboard on top. */
+  buildLandmark(rnd) {
+    const { W, H, PADY } = this;
+    const L = CONFIG.landmark;
+    const mobile = W <= 767;
+    const w = Math.round(mobile ? Math.max(W * L.widthMobile, L.minMobile) : clamp(W * L.width, L.min, L.max));
+    const x = Math.round(W / 2 - w / 2);
+    const top = Math.round(H * (mobile ? L.topMobile : L.top));
+    const cols = mobile ? L.colsMobile : L.cols;
+    // windows: a regular grid, bigger than the other buildings' so it reads as the special one
+    const gap = w * 0.09;
+    const ww = (w - gap * (cols + 1)) / cols;
+    const wh = ww * 0.82;
+    const ch = wh + gap * 1.15;
+    const gy = top + w * 0.14;
+    const rows = Math.ceil((H + PADY - gy) / ch);
+    const wrnd = mulberry32(CONFIG.seed + 777);
+    const wins = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const v = wrnd();
+        wins.push({ x: x + gap + c * (ww + gap), y: gy + r * ch, lit: v < L.lit, hot: wrnd() < 0.3, a: lerp(0.7, 0.95, wrnd()) });
+      }
+    }
+    const bw = Math.round(w * L.board.w);
+    const bh = Math.round(w * L.board.h);
+    const by = Math.round(top - w * L.board.lift - bh);
+    this.landmark = {
+      x, w, top, ww, wh, wins,
+      crown: { x: Math.round(x + w * 0.08), w: Math.round(w * 0.84), y: Math.round(top - w * 0.05) },
+      board: { x: Math.round(W / 2 - bw / 2), y: by, w: bw, h: bh },
+      // rises with the front layer in the intro
+      drop: H - by + 8,
+      delay: (CONFIG.layers - 1) * CONFIG.intro.layerStagger + 0.12 + rnd() * 0.05,
+    };
+    this.introEnd = Math.max(this.introEnd, this.landmark.delay + CONFIG.intro.duration);
   }
 
   /** Pre-renders each window layer to an offscreen canvas, and builds the gradients. */
@@ -715,6 +771,9 @@ class Skyline extends HTMLElement {
     });
     if (!glowDone) this.drawCursorGlow(b);
 
+    // the City Boys building: scrolling dives into it until its face fills the screen
+    this.drawLandmark(f);
+
     // faint cursor light on the faces of the front buildings
     if (light.i > 0.01) {
       const r = this.lightR * 1.6;
@@ -726,6 +785,117 @@ class Skyline extends HTMLElement {
       f.fillRect(light.x - r, light.y - r, r * 2, r * 2);
       f.globalCompositeOperation = 'source-over';
     }
+  }
+
+  drawLandmark(ctx) {
+    const m = this.landmark;
+    if (!m) return;
+    const { W, H, dpr, palette: p } = this;
+    const L = CONFIG.landmark;
+    const r = this.rise(m);
+    if (r >= m.drop) return;
+    const z = this.zoomP;
+    const s = 1 + Math.pow(z, L.ease) * Math.max(CONFIG.scroll.zoom, (W * L.fill) / m.w - 1);
+    const ox = -this.par.x * CONFIG.parallax;
+    const oy = -this.par.y * CONFIG.parallax * CONFIG.parallaxY + r;
+    ctx.save();
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (W / 2) * (1 - s), dpr * H * (1 - s));
+    ctx.translate(ox, oy);
+    const ink = rgba(p.buildings[p.buildings.length - 1]);
+    const edge = rgba(p.window, 0.16);
+    const bottom = H + this.PADY + 2;
+
+    // billboard: legs and bracing on the roof, a catwalk, the panel, three lamps lighting it
+    const b = m.board;
+    const legY0 = b.y + b.h, legY1 = m.crown.y;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1.5, m.w * 0.018);
+    ctx.beginPath();
+    for (const fx of [0.18, 0.5, 0.82]) { const lx = b.x + b.w * fx; ctx.moveTo(lx, legY0); ctx.lineTo(lx, legY1); }
+    for (const [a, c] of [[0.18, 0.5], [0.5, 0.82]]) {
+      ctx.moveTo(b.x + b.w * a, legY0); ctx.lineTo(b.x + b.w * c, legY1);
+      ctx.moveTo(b.x + b.w * c, legY0); ctx.lineTo(b.x + b.w * a, legY1);
+    }
+    ctx.stroke();
+    // panel
+    const orange = parseColor(L.orange);
+    const bgIsOrange = Math.hypot(...p.window.map((v, i) => v - orange[i])) < 70; // orange theme: flip to Asphalt
+    const face = bgIsOrange ? ink : L.orange;
+    const type = bgIsOrange ? L.orange : ink;
+    const fr = Math.max(2, b.h * 0.07);
+    ctx.fillStyle = ink;
+    ctx.fillRect(b.x - fr, b.y - fr, b.w + fr * 2, b.h + fr * 2);
+    ctx.fillStyle = face;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    // lit from below
+    const lg = ctx.createLinearGradient(0, b.y + b.h, 0, b.y);
+    const lit = bgIsOrange ? 0.35 : 1; // softer on the dark panel, so the orange letters stay strong
+    lg.addColorStop(0, rgba(p.glow, 0.28 * lit));
+    lg.addColorStop(0.6, rgba(p.glow, 0.05 * lit));
+    lg.addColorStop(1, rgba(p.glow, 0));
+    ctx.fillStyle = lg;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    // the name, as big as the panel allows
+    ctx.fillStyle = type;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    let size = b.h * 0.74;
+    ctx.font = `900 ${size}px "Inter Tight", "Arial Black", sans-serif`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${-0.04 * size}px`;
+    const tw = ctx.measureText(L.text).width;
+    if (tw > b.w * 0.88) {
+      size *= (b.w * 0.88) / tw;
+      ctx.font = `900 ${size}px "Inter Tight", "Arial Black", sans-serif`;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = `${-0.04 * size}px`;
+    }
+    ctx.fillText(L.text, b.x + b.w / 2, b.y + b.h / 2 + size * 0.36);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    // bolts in the frame corners
+    ctx.fillStyle = rgba(p.window, 0.5);
+    for (const [bx, byy] of [[b.x - fr / 2, b.y - fr / 2], [b.x + b.w + fr / 2, b.y - fr / 2], [b.x - fr / 2, b.y + b.h + fr / 2], [b.x + b.w + fr / 2, b.y + b.h + fr / 2]]) {
+      ctx.beginPath(); ctx.arc(bx, byy, fr * 0.28, 0, TAU); ctx.fill();
+    }
+    // catwalk with three lamps pointing up at the panel
+    const cy = b.y + b.h + fr + b.h * 0.12;
+    ctx.fillStyle = ink;
+    ctx.fillRect(b.x - fr, cy, b.w + fr * 2, Math.max(2, b.h * 0.06));
+    for (const fx of [0.2, 0.5, 0.8]) {
+      const lx = b.x + b.w * fx, lw = b.h * 0.16;
+      ctx.beginPath();
+      ctx.moveTo(lx - lw * 0.35, cy); ctx.lineTo(lx + lw * 0.35, cy); ctx.lineTo(lx + lw * 0.6, cy - lw * 0.7); ctx.lineTo(lx - lw * 0.6, cy - lw * 0.7);
+      ctx.closePath(); ctx.fill();
+      const cone = ctx.createLinearGradient(0, cy - lw * 0.7, 0, b.y);
+      cone.addColorStop(0, rgba(p.glow, 0.32 * lit));
+      cone.addColorStop(1, rgba(p.glow, 0));
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(lx - lw * 0.5, cy - lw * 0.7); ctx.lineTo(lx + lw * 0.5, cy - lw * 0.7);
+      ctx.lineTo(lx + b.w * 0.17, b.y); ctx.lineTo(lx - b.w * 0.17, b.y);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = ink;
+    }
+
+    // the tower: a crown, the body, edges catching the light
+    ctx.fillStyle = ink;
+    ctx.fillRect(m.crown.x, m.crown.y, m.crown.w, m.top - m.crown.y + 1);
+    ctx.fillRect(m.x, m.top, m.w, bottom - m.top);
+    ctx.fillStyle = edge;
+    const e = Math.max(1, m.w * 0.012);
+    ctx.fillRect(m.x, m.top, e, bottom - m.top);
+    ctx.fillRect(m.x + m.w - e, m.top, e, bottom - m.top);
+    ctx.fillRect(m.x, m.top, m.w, e);
+    // windows
+    const dark = rgba(mix(p.buildings[p.buildings.length - 1], p.window, 0.08));
+    for (const wi of m.wins) {
+      if (wi.y > bottom) break;
+      if (wi.lit) {
+        ctx.fillStyle = rgba(wi.hot ? p.windowHot : p.window, wi.a);
+      } else {
+        ctx.fillStyle = dark;
+      }
+      ctx.fillRect(wi.x, wi.y, m.ww, m.wh);
+    }
+    ctx.restore();
   }
 
   drawCursorGlow(ctx) {

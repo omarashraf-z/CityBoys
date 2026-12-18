@@ -3,10 +3,10 @@
  *
  * The Gigs section opens on a full-screen panel with one tall window in the middle, and
  * scrolling zooms through that window (assets/js/work.js) into the room behind it
- * (gigs-room.js). This draws the panel as the front of a building: rows of detailed
- * windows (frames, mullions, sills; some lit with curtains, blinds or a lamp), floor
- * lines, and the main window: a frame, a lintel, a sill and two glazed casements that
- * swing open into the room as you scroll in.
+ * (gigs-room.js). This draws the panel as the front of a building: rows of big detailed
+ * windows (frames, mullions, sills; some lit with curtains, blinds or a lamp, and in some
+ * the crew at work, drawn by gigs-workers.js), floor lines, and the main window: a frame,
+ * a lintel, a sill and two glazed casements that swing open into the room as you scroll in.
  *
  * work.js emits "maskupdate" with the panel and window geometry whenever it lays the
  * panel out, and this redraws from it. It also fades the facade in from the dark as the
@@ -15,15 +15,27 @@
  */
 
 const CONFIG = {
-  cols: 12,          // window columns across the facade, desktop
-  colsMobile: 8,     // …on phones
-  floors: 10,        // floors from top to bottom of the screen
+  cols: 8,           // window columns across the facade, desktop
+  colsMobile: 5,     // …on phones
+  floors: 7,         // floors from top to bottom of the screen
   lit: 0.32,         // share of lit windows
-  window: { w: 0.5, h: 0.6, top: 0.2 }, // window size and position inside its cell
+  window: { w: 0.58, h: 0.66, top: 0.17 }, // window size and position inside its cell
+  windowMobile: 0.78, // window width inside its cell on phones (the sides are narrow there)
+  // the crew at work (gigs-workers.js): floor (0 = top), side of the main window (-1 left, 1 right)
+  // and which window on that side, counted from the outer edge (clamped to what fits)
+  jobs: [
+    { job: 'photo', row: 1, side: -1, k: 1 },
+    { job: 'styling', row: 1, side: 1, k: 1 },
+    { job: 'film', row: 3, side: -1, k: 2 },
+    { job: 'graffiti', row: 4, side: 1, k: 0 },
+    { job: 'design', row: 5, side: -1, k: 0 },
+  ],
   seed: 23,
   open: { from: 0.08, to: 0.5, angle: 1.75 }, // casements: when they open (share of the zoom in) and how far (radians)
   dusk: 1.3,       // how far the dark reaches down the facade, per pixel of the section's top still below the screen's top
 };
+
+import { worker } from './gigs-workers.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const r1 = v => Math.round(v * 10) / 10;
@@ -60,6 +72,10 @@ class GigsFacade {
       this.g.appendChild(p);
       this.paths[n] = p;
     }
+    // the crew sits in their lit windows, under the window frames
+    this.workers = document.createElementNS(NS, 'g');
+    this.workers.setAttribute('class', 's__workers');
+    this.paths.lit.after(this.workers);
     this.scene = section.querySelector('.js-scene');
     this.dusk = section.querySelector('.js-dusk');
     this.open = -1;
@@ -131,12 +147,26 @@ class GigsFacade {
     const cols = mobile ? CONFIG.colsMobile : CONFIG.cols;
     const cw = W / cols;
     const fh = H / CONFIG.floors;
-    const win = CONFIG.window;
+    const win = { ...CONFIG.window, w: mobile ? CONFIG.windowMobile : CONFIG.window.w };
     const d = {};
     for (const k in this.paths) d[k] = '';
 
     // keep clear of the main window
-    const clear = { x0: o.x - cw * 0.3, x1: o.x + o.w + cw * 0.3, y0: o.y - fh * 0.45, y1: o.y + o.h + fh * 0.45 };
+    const clear = { x0: o.x - cw * 0.12, x1: o.x + o.w + cw * 0.12, y0: o.y - fh * 0.45, y1: o.y + o.h + fh * 0.45 };
+    const cellX = c => c * cw + (cw - cw * win.w) / 2;
+    const free = c => cellX(c) + cw * win.w <= clear.x0 || cellX(c) >= clear.x1;
+
+    // which windows the crew works in: on each side, the k-th free column from the outer edge
+    const left = [], right = [];
+    for (let c = 0; c < cols; c++) if (free(c)) (cellX(c) < o.x ? left : right).push(c);
+    right.reverse();
+    const jobAt = new Map();
+    for (const j of CONFIG.jobs) {
+      const list = j.side < 0 ? left : right;
+      if (!list.length || j.row >= CONFIG.floors) continue;
+      jobAt.set(`${list[Math.min(j.k, list.length - 1)]},${j.row}`, j.job);
+    }
+    let crew = '';
 
     for (let r = 0; r < CONFIG.floors; r++) {
       const fy = r * fh;
@@ -150,9 +180,14 @@ class GigsFacade {
         const y = fy + fh * win.top;
         if (x + w > clear.x0 && x < clear.x1 && y + h > clear.y0 && y < clear.y1) continue;
 
+        const job = jobAt.get(`${c},${r}`);
         const lit = hash(c, r, 1) < CONFIG.lit;
         const tY = y + h * 0.34; // transom
-        if (lit) {
+        if (job) {
+          // one of the crew at work, seen through a lit window
+          d.lit += rect(x, y, w, h);
+          crew += `<svg x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" viewBox="0 0 100 80" preserveAspectRatio="xMidYMax meet" overflow="hidden">${worker(job)}</svg>`;
+        } else if (lit) {
           d.lit += rect(x, y, w, h);
           const kind = hash(c, r, 2);
           if (kind < 0.4) {
@@ -185,6 +220,8 @@ class GigsFacade {
         d.frame += line(x - w * 0.04, y - fh * 0.05, x + w * 1.04, y - fh * 0.05); // lintel
       }
     }
+
+    this.workers.innerHTML = crew;
 
     // the main window: a bright edge around the opening, a lintel above and a sill below
     const t = m.inset;

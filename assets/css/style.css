@@ -181,3 +181,26 @@ a-skyline .a-skyline__dusk{--ramp:calc((.08 + var(--skyline-p,0) * 1.6) * 100%);
 .s-about.astro-am7g2yfn .s__dusk{--ramp:0px;position:absolute;left:0;right:0;top:0;z-index:6;height:100vh;pointer-events:none;background:linear-gradient(var(--color-building),color-mix(in srgb,var(--color-building) 85%,transparent) calc(var(--ramp) * .25),color-mix(in srgb,var(--color-building) 50%,transparent) calc(var(--ramp) * .55),color-mix(in srgb,var(--color-building) 15%,transparent) calc(var(--ramp) * .82),transparent var(--ramp))}
 /* the About card is solid, so the street behind it (about-walls.js) never shows through */
 .s-about.astro-am7g2yfn .s__inner.astro-am7g2yfn{background:var(--color-primary)}
+
+/* brand palette (CityBoys identity): Street Orange, Asphalt, Dust, Burnt Amber, Golden Amber, Smoke */
+:root{--cb-orange:#ff5411;--cb-asphalt:#0a0a0a;--cb-dust:#f2eee6;--cb-burnt:#72220c;--cb-golden:#ffbd10;--cb-smoke:#8a857e}
+/* the crew at work in the Gigs building's windows: their props (gigs-workers.js); the crew are images */
+.s__workers .w-ink{fill:var(--cb-asphalt)}.s__workers .w-dust{fill:var(--cb-dust)}.s__workers .w-orange{fill:var(--cb-orange)}
+.s__workers .w-burnt{fill:var(--cb-burnt)}.s__workers .w-golden{fill:var(--cb-golden)}.s__workers .w-smoke{fill:var(--cb-smoke)}
+.s__workers .w-o{stroke:var(--cb-asphalt);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.s__workers .w-l{fill:none;stroke:var(--cb-asphalt);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.s__workers .w-thin{stroke-width:1}
+
+
+.s__workers .w-drip{fill:none;stroke:var(--cb-orange);stroke-width:2.6;stroke-linecap:round}
+.s__workers .w-tag{stroke-width:1.8}
+/* Inter Tight Black: the brand's fallback for ZT Nature (SIL Open Font License), used on the hero billboard */
+@font-face{font-family:"Inter Tight";src:url(../fonts/InterTight-Black.woff2) format("woff2");font-weight:900;font-style:normal;font-display:swap}
+/* the name now lives on the billboard; the title stays in the page for screen readers and search */
+.a-skyline__title{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important}
+.s__workers .w-floor{fill:var(--cb-smoke);opacity:.3}
+.s__workers .w-faint{opacity:.32}
+/* orange theme: the walls are orange, so what sits on them can't be orange (brand rule: never orange on orange) */
+html:not(.theme-contrasted) .s__workers .w-tag.w-onwall{fill:var(--cb-asphalt);stroke:var(--cb-dust)}
+html:not(.theme-contrasted) .s__workers .w-drip.w-onwall{stroke:var(--cb-asphalt)}
+html:not(.theme-contrasted) .s__workers .w-fabric{fill:var(--cb-burnt)}

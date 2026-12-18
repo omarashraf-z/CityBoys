@@ -14,9 +14,10 @@
 import { E as emitter } from './emitter.js';
 
 const CONFIG = {
-  cols: 12,          // window columns across the facade, desktop (matches the Gigs facade)
-  colsMobile: 8,     // …on phones
-  floors: 10,        // floors per screen height (matches the Gigs facade)
+  cols: 8,           // window columns across the facade, desktop (matches the Gigs facade)
+  colsMobile: 5,     // …on phones
+  floors: 7,         // floors per screen height (matches the Gigs facade)
+  window: { w: 0.58, wMobile: 0.78, h: 0.66, top: 0.17 }, // window size inside its cell (matches the Gigs facade)
   lit: 0.3,          // share of lit windows
   seed: 41,
   doorDelay: 450,    // ms between the door swinging open and the contact form opening
@@ -64,7 +65,8 @@ class Storefront {
     const W = this.svg.clientWidth;
     const H = this.svg.clientHeight;
     if (!W || !H) return;
-    const cols = window.innerWidth <= 767 ? CONFIG.colsMobile : CONFIG.cols;
+    const mobile = window.innerWidth <= 767;
+    const cols = mobile ? CONFIG.colsMobile : CONFIG.cols;
     const cw = W / cols;
     const fh = window.innerHeight / CONFIG.floors;
     const rows = Math.ceil(H / fh) + 1;
@@ -74,8 +76,8 @@ class Storefront {
       const fy = H - (r + 1) * fh; // count floors up from the shop
       d.band += line(0, fy + fh, W, fy + fh);
       for (let c = 0; c < cols; c++) {
-        const w = cw * 0.5, h = fh * 0.6;
-        const x = c * cw + (cw - w) / 2, y = fy + fh * 0.2;
+        const w = cw * (mobile ? CONFIG.window.wMobile : CONFIG.window.w), h = fh * CONFIG.window.h;
+        const x = c * cw + (cw - w) / 2, y = fy + fh * CONFIG.window.top;
         const tY = y + h * 0.34;
         if (hash(c, r, 1) < CONFIG.lit) {
           d.lit += rect(x, y, w, h);
