@@ -59,6 +59,10 @@ const CONFIG = {
     jitter: 0.12,      // random extra delay per building
     titleDelay: 1.8,   // when the title fades/slides in
   },
+  scroll: {
+    zoom: 2,           // extra scale of the nearest layer once the hero has scrolled away (1 + 2 = 3×)
+    fadeBack: 0.9,     // how much the far layers fade into the sky while zooming in
+  },
   maxDpr: 2,
   seed: 1337,          // same seed → same skyline every visit
 };
@@ -140,6 +144,8 @@ class Skyline extends HTMLElement {
     this.par = { x: 0, y: 0 };
     this.light = { x: 0, y: 0, i: 0, set: false };
     this.time = 0;
+    this.scrollP = 0; // 0 = hero at rest, 1 = scrolled away
+    this.zoomP = 0;
     this.started = false;
     this.introDone = false;
     this.titleIn = false;
@@ -281,6 +287,7 @@ class Skyline extends HTMLElement {
       c.width = Math.round(W * this.dpr);
       c.height = Math.round(H * this.dpr);
     }
+    this.docTop = this.getBoundingClientRect().top + window.scrollY;
     this.build();
     this.bake();
     this.draw();
@@ -324,6 +331,7 @@ class Skyline extends HTMLElement {
       const cw = ww * 2.1;
       const ch = wh * 1.8;
 
+      const wrnd = mulberry32(CONFIG.seed + 101 + i);
       let x = -PAD;
       while (x < W + PAD) {
         let w = Math.round(lerp(lerp(18, 60, t), lerp(48, 140, t), rnd()) * s);
@@ -379,6 +387,12 @@ class Skyline extends HTMLElement {
             const rows = Math.floor((Math.min(r.y + r.h, bottom) - gy) / ch);
             if (rows < 1) continue;
             const state = new Uint8Array(cols * rows); // 0 dark, 1 lit, 2 flicker
+            const alpha = new Float32Array(cols * rows);
+            const hot = new Uint8Array(cols * rows);
+            for (let k = 0; k < alpha.length; k++) {
+              alpha[k] = lerp(0.5, 0.95, wrnd());
+              hot[k] = wrnd() < 0.25 ? 1 : 0;
+            }
             for (let row = 0; row < rows; row++) {
               const rowLit = rnd() < 0.15 ? 2.5 : lerp(0.5, 1.2, rnd());
               const p = CONFIG.windowLit * bLit * rowLit;
@@ -387,7 +401,7 @@ class Skyline extends HTMLElement {
                 state[row * cols + c] = v < p ? 1 : rnd() < CONFIG.flickerShare ? 2 : 0;
               }
             }
-            b.grids.push({ x: gx, y: gy, cols, rows, cw, ch, ww, wh, state });
+            b.grids.push({ x: gx, y: gy, cols, rows, cw, ch, ww, wh, state, alpha, hot });
           }
         }
 
@@ -443,14 +457,14 @@ class Skyline extends HTMLElement {
       ctx.setTransform(dpr, 0, 0, dpr, PAD * dpr, 0);
       ctx.clearRect(-PAD, 0, W + 2 * PAD, H + PADY);
       const dark = rgba(mix(p.buildings[i], p.window, 0.08));
-      const rnd = mulberry32(CONFIG.seed + i);
+      layer.darkWin = dark;
       for (const b of layer.buildings) {
         for (const g of b.grids) {
           for (let k = 0; k < g.state.length; k++) {
             const x = g.x + (k % g.cols) * g.cw;
             const y = g.y + Math.floor(k / g.cols) * g.ch;
             if (g.state[k] === 1) {
-              ctx.fillStyle = rgba(rnd() < 0.25 ? p.windowHot : p.window, lerp(0.5, 0.95, rnd()));
+              ctx.fillStyle = rgba(g.hot[k] ? p.windowHot : p.window, g.alpha[k]);
             } else {
               ctx.fillStyle = dark;
             }
@@ -579,6 +593,14 @@ class Skyline extends HTMLElement {
     light.i += ((active ? 1 : 0) - light.i) * k(CONFIG.light.fade);
     if (!active && light.i < 0.002) { light.i = 0; light.set = false; }
 
+    // scroll: zoom into the city as the hero scrolls away
+    const sp = this.reduced.matches ? 0 : clamp(window.scrollY / Math.max(1, this.docTop + this.H), 0, 1);
+    if (sp !== this.scrollP) {
+      this.scrollP = sp;
+      this.style.setProperty('--skyline-p', sp.toFixed(4));
+    }
+    this.zoomP = sp * sp * (3 - 2 * sp);
+
     // intro milestones
     if (!this.titleIn && this.time >= CONFIG.intro.titleDelay) {
       this.titleIn = true;
@@ -645,7 +667,7 @@ class Skyline extends HTMLElement {
     b.restore();
 
     // stars
-    const starFade = this.introDone ? 1 : clamp(T / 2, 0, 1);
+    const starFade = (this.introDone ? 1 : clamp(T / 2, 0, 1)) * (1 - this.zoomP);
     if (starFade > 0) {
       const sx = -this.par.x * CONFIG.parallax * 0.04;
       const sy = -this.par.y * CONFIG.parallax * CONFIG.parallaxY * 0.04;
@@ -665,13 +687,22 @@ class Skyline extends HTMLElement {
       b.globalAlpha = 1;
     }
 
-    // building layers, back → front
+    // building layers, back → front. While the hero scrolls away the camera dives into the
+    // city: every layer scales up from the bottom centre (nearer layers more), so the
+    // buildings grow upward and spread out, and the far layers fade into the sky.
     const n = this.layers.length;
+    const z = this.zoomP;
     let glowDone = false;
     this.layers.forEach((layer, i) => {
       const ctx = layer.front ? f : b;
       if (layer.front && !glowDone) { this.drawCursorGlow(b); glowDone = true; }
-      this.drawLayer(ctx, layer);
+      const s = 1 + z * CONFIG.scroll.zoom * Math.pow(layer.depth, 1.1);
+      const A = 1 - z * CONFIG.scroll.fadeBack * Math.pow(1 - layer.t, 0.8);
+      if (A > 0.003) {
+        ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (W / 2) * (1 - s), dpr * H * (1 - s));
+        this.drawLayer(ctx, layer, s, A);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
       if (i < n - 1 && CONFIG.haze > 0) {
         ctx.globalAlpha = CONFIG.haze * (1 - layer.t);
         ctx.globalCompositeOperation = layer.front ? 'source-atop' : 'source-over';
@@ -710,12 +741,14 @@ class Skyline extends HTMLElement {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  drawLayer(ctx, layer) {
+  /** Draws one layer in its own coordinates; the caller has applied the zoom transform (scale s). */
+  drawLayer(ctx, layer, s = 1, A = 1) {
     const { dpr, PAD, H, PADY, palette: p, light } = this;
-    const snap = v => Math.round(v * dpr) / dpr;
+    const snap = s === 1 ? v => Math.round(v * dpr) / dpr : v => v;
     const ox = snap(-this.par.x * CONFIG.parallax * layer.depth);
     const oy = snap(-this.par.y * CONFIG.parallax * CONFIG.parallaxY * layer.depth);
     const done = this.introDone;
+    ctx.globalAlpha = A;
 
     // silhouettes: one path per layer, so neighbouring buildings never show seams
     ctx.fillStyle = layer.color;
@@ -731,7 +764,9 @@ class Skyline extends HTMLElement {
     // windows
     if (layer.win) {
       const bottom = H + PADY;
-      if (done) {
+      if (done && s > 1.0005) {
+        this.drawWindowsVector(ctx, layer, ox, oy, s, A); // stays sharp while zoomed
+      } else if (done) {
         ctx.drawImage(layer.win, ox - PAD, oy, layer.win.width / dpr, layer.win.height / dpr);
       } else {
         for (const b of layer.buildings) {
@@ -752,14 +787,14 @@ class Skyline extends HTMLElement {
         ctx.fillStyle = rgba(p.window);
         for (const w of layer.flickers) {
           if (!w.vis) continue;
-          ctx.globalAlpha = w.a;
+          ctx.globalAlpha = w.a * A;
           ctx.fillRect(w.x + ox, w.y + oy, w.w, w.h);
         }
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = A;
       }
 
       // cursor light brightens nearby windows
-      if (done && light.i > 0.01 && layer.lightStrength > 0) this.drawWindowLight(ctx, layer, ox, oy);
+      if (done && light.i > 0.01 && layer.lightStrength > 0) this.drawWindowLight(ctx, layer, ox, oy, s, A);
     }
 
     // antenna lights, slowly blinking
@@ -773,11 +808,11 @@ class Skyline extends HTMLElement {
       const blink = this.reduced.matches ? 0.6 : Math.pow(0.5 + 0.5 * Math.sin((T * TAU) / a.period + a.phase), 4);
       const x = a.x + a.w / 2 + ox;
       const y = a.y + oy + (done ? 0 : this.rise(b));
-      ctx.globalAlpha = blink * vis * 0.15;
+      ctx.globalAlpha = blink * vis * 0.15 * A;
       ctx.beginPath();
       ctx.arc(x, y, a.r * 3.2, 0, TAU);
       ctx.fill();
-      ctx.globalAlpha = blink * vis;
+      ctx.globalAlpha = blink * vis * A;
       ctx.beginPath();
       ctx.arc(x, y, a.r, 0, TAU);
       ctx.fill();
@@ -786,12 +821,64 @@ class Skyline extends HTMLElement {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  drawWindowLight(ctx, layer, ox, oy) {
-    const { light, palette: p } = this;
-    const R = this.lightR;
-    const lx = light.x - ox;
-    const ly = light.y - oy;
-    const strength = light.i * CONFIG.light.windowBoost * layer.lightStrength;
+  /** Visible window cells of a grid, in layer coordinates, for zoom scale s. */
+  visibleCells(g, ox, oy, s) {
+    const { W, H } = this;
+    const xa = (0 - (W / 2) * (1 - s)) / s - ox;
+    const xb = (W - (W / 2) * (1 - s)) / s - ox;
+    const ya = (0 - H * (1 - s)) / s - oy;
+    const yb = (H - H * (1 - s)) / s - oy;
+    return {
+      c0: Math.max(0, Math.floor((xa - g.x) / g.cw)),
+      c1: Math.min(g.cols - 1, Math.floor((xb - g.x) / g.cw)),
+      r0: Math.max(0, Math.floor((ya - g.y) / g.ch)),
+      r1: Math.min(g.rows - 1, Math.floor((yb - g.y) / g.ch)),
+    };
+  }
+
+  drawWindowsVector(ctx, layer, ox, oy, s, A) {
+    const p = this.palette;
+    const grids = [];
+    for (const b of layer.buildings) for (const g of b.grids) grids.push(g);
+
+    // dark windows: one path
+    ctx.globalAlpha = A;
+    ctx.fillStyle = layer.darkWin;
+    ctx.beginPath();
+    for (const g of grids) {
+      const { c0, c1, r0, r1 } = this.visibleCells(g, ox, oy, s);
+      for (let row = r0; row <= r1; row++) {
+        for (let c = c0; c <= c1; c++) {
+          if (g.state[row * g.cols + c] !== 1) ctx.rect(g.x + c * g.cw + ox, g.y + row * g.ch + oy, g.ww, g.wh);
+        }
+      }
+    }
+    ctx.fill();
+
+    // lit windows
+    const colors = [rgba(p.window), rgba(p.windowHot)];
+    let current = -1;
+    for (const g of grids) {
+      const { c0, c1, r0, r1 } = this.visibleCells(g, ox, oy, s);
+      for (let row = r0; row <= r1; row++) {
+        for (let c = c0; c <= c1; c++) {
+          const k = row * g.cols + c;
+          if (g.state[k] !== 1) continue;
+          if (g.hot[k] !== current) { current = g.hot[k]; ctx.fillStyle = colors[current]; }
+          ctx.globalAlpha = g.alpha[k] * A;
+          ctx.fillRect(g.x + c * g.cw + ox, g.y + row * g.ch + oy, g.ww, g.wh);
+        }
+      }
+    }
+    ctx.globalAlpha = A;
+  }
+
+  drawWindowLight(ctx, layer, ox, oy, s = 1, A = 1) {
+    const { light, palette: p, W, H } = this;
+    const R = this.lightR / s;
+    const lx = (light.x - (W / 2) * (1 - s)) / s - ox; // cursor in layer coordinates
+    const ly = (light.y - H * (1 - s)) / s - oy;
+    const strength = light.i * CONFIG.light.windowBoost * layer.lightStrength * A;
     ctx.fillStyle = rgba(p.windowHot);
     for (const b of layer.buildings) {
       if (b.x1 < lx - R || b.x0 > lx + R) continue;
@@ -816,8 +903,7 @@ class Skyline extends HTMLElement {
         }
       }
     }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = A;
   }
 }
 
