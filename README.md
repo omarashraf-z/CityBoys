@@ -37,8 +37,8 @@ assets/images/          logo, icons and project photos (1.jpg … 20.jpg)
   the top of `assets/js/skyline.js`.
 - **About walls** (floor height, window columns, lit share, perspective): the `CONFIG` object at the
   top of `assets/js/about-walls.js`.
-- **Gigs facade** (window columns, floors, lit share, when the panes open): the `CONFIG` object at
-  the top of `assets/js/gigs-facade.js`. The big window's size is the `.s__ruler` rule in `style.css`.
+- **Gigs facade** (window columns, floors, lit share, when the panes open, how far the dark reaches as
+  it scrolls in from About): the `CONFIG` object at the top of `assets/js/gigs-facade.js`. The big window's size is the `.s__ruler` rule in `style.css`.
 - **Gigs room** (room size, print size, which wall slices hold prints, when the turn starts and ends,
   how long it pauses at each print): the `CONFIG` object at the top of `assets/js/gigs-room.js`.
   The furniture is built slice by slice in `buildScene()` in the same file. The prints are the

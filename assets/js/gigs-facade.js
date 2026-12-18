@@ -9,7 +9,8 @@
  * swing open into the room as you scroll in.
  *
  * work.js emits "maskupdate" with the panel and window geometry whenever it lays the
- * panel out, and this redraws from it. Colours are CSS variables (.s__facade rules in
+ * panel out, and this redraws from it. It also fades the facade in from the dark as the
+ * section scrolls in, so it continues from the end of About (which fades to the same colour). Colours are CSS variables (.s__facade rules in
  * style.css), so the facade follows the contrast toggle.
  */
 
@@ -21,6 +22,7 @@ const CONFIG = {
   window: { w: 0.5, h: 0.6, top: 0.2 }, // window size and position inside its cell
   seed: 23,
   open: { from: 0.08, to: 0.5, angle: 1.75 }, // casements: when they open (share of the zoom in) and how far (radians)
+  dusk: 1.3,       // how far the dark reaches down the facade, per pixel of the section's top still below the screen's top
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -59,7 +61,9 @@ class GigsFacade {
       this.paths[n] = p;
     }
     this.scene = section.querySelector('.js-scene');
+    this.dusk = section.querySelector('.js-dusk');
     this.open = -1;
+    this.duskLevel = -1;
     section.addEventListener('maskupdate', e => this.draw(e.detail));
     // swing the casements open with the zoom (work.js sets --state on the scene)
     this.tick = this.tick.bind(this);
@@ -68,6 +72,14 @@ class GigsFacade {
 
   tick() {
     if (!this.visible) return;
+    // coming from About, the building rises out of the dark: the facade's top edge stays the
+    // building's own colour, fading to clear further down, and that dark band shrinks to
+    // nothing as the section's top reaches the top of the screen
+    if (this.dusk) {
+      const top = this.el.getBoundingClientRect().top;
+      const ramp = Math.round(Math.max(0, top) * CONFIG.dusk + window.innerHeight * 0.02);
+      if (ramp !== this.duskLevel) { this.duskLevel = ramp; this.dusk.style.setProperty('--ramp', ramp + 'px'); }
+    }
     const state = clamp(parseFloat(this.scene?.style.getPropertyValue('--state')) || 0, 0, 1);
     // --state follows the zoom with a steep ease-in; its 4th root is roughly how far in you are
     const t = smooth(clamp((Math.pow(state, 0.25) - CONFIG.open.from) / (CONFIG.open.to - CONFIG.open.from), 0, 1));
