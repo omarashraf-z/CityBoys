@@ -1,0 +1,137 @@
+/**
+ * Gigs section: the building facade.
+ *
+ * The Gigs section opens on a full-screen panel with one tall window in the middle, and
+ * scrolling zooms through that window (assets/js/work.js). This draws the panel as the
+ * front of a building: rows of detailed windows (frames, mullions, sills; some lit with
+ * curtains, blinds or a lamp), floor lines, and a framed main window with a sill.
+ *
+ * work.js emits "maskupdate" with the panel and window geometry whenever it lays the
+ * panel out, and this redraws from it. Colours are CSS variables (.s__facade rules in
+ * style.css), so the facade follows the contrast toggle.
+ */
+
+const CONFIG = {
+  cols: 12,          // window columns across the facade, desktop
+  colsMobile: 8,     // …on phones
+  floors: 10,        // floors from top to bottom of the screen
+  lit: 0.32,         // share of lit windows
+  window: { w: 0.5, h: 0.6, top: 0.2 }, // window size and position inside its cell
+  seed: 23,
+};
+
+const NS = 'http://www.w3.org/2000/svg';
+const r1 = v => Math.round(v * 10) / 10;
+
+function hash(a, b, salt) {
+  let h = (a * 374761393 + b * 668265263 + salt * 1442695041 + CONFIG.seed * 2654435761) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = Math.imul(h ^ (h >>> 16), 2246822519);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+const rect = (x, y, w, h) => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
+const line = (x1, y1, x2, y2) => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
+const pill = (x, y, w, h) => {
+  const c = w / 2;
+  return `M${r1(x)} ${r1(y + c)}A${r1(c)} ${r1(c)} 0 0 1 ${r1(x + w)} ${r1(y + c)}L${r1(x + w)} ${r1(y + h - c)}A${r1(c)} ${r1(c)} 0 0 1 ${r1(x)} ${r1(y + h - c)}Z`;
+};
+
+class GigsFacade {
+  constructor(section) {
+    this.el = section;
+    this.svg = section.querySelector('.js-mask-svg');
+    if (!this.svg) return;
+    // on top of the panel's outer layer (the wall); the inner layer, which moves a little
+    // with the scroll, shows inside the opening as the window's deep frame
+    const outer = this.svg.querySelector('.js-mask-path-outer');
+    this.g = document.createElementNS(NS, 'g');
+    this.g.setAttribute('class', 's__facade');
+    outer.after(this.g);
+    const names = ['band', 'glass', 'shine', 'lit', 'curtain', 'blind', 'lamp', 'mullion', 'mullionLit', 'frame', 'sill', 'mainSill', 'mainFrame'];
+    this.paths = {};
+    for (const n of names) {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('class', `s__facade__${n.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}`);
+      this.g.appendChild(p);
+      this.paths[n] = p;
+    }
+    section.addEventListener('maskupdate', e => this.draw(e.detail));
+  }
+
+  /** @param m {width, height, outer: {x, y, w, h}, inset} from work.js */
+  draw(m) {
+    const W = m.width;
+    const H = m.height;
+    if (!W || !H) return;
+    const o = m.outer;
+    const mobile = window.innerWidth <= 767;
+    const cols = mobile ? CONFIG.colsMobile : CONFIG.cols;
+    const cw = W / cols;
+    const fh = H / CONFIG.floors;
+    const win = CONFIG.window;
+    const d = {};
+    for (const k in this.paths) d[k] = '';
+
+    // keep clear of the main window
+    const clear = { x0: o.x - cw * 0.3, x1: o.x + o.w + cw * 0.3, y0: o.y - fh * 0.45, y1: o.y + o.h + fh * 0.45 };
+
+    for (let r = 0; r < CONFIG.floors; r++) {
+      const fy = r * fh;
+      // floor lines, stopping at the main window
+      if (fy > clear.y0 && fy < clear.y1) d.band += line(0, fy, clear.x0, fy) + line(clear.x1, fy, W, fy);
+      else d.band += line(0, fy, W, fy);
+      for (let c = 0; c < cols; c++) {
+        const w = cw * win.w;
+        const h = fh * win.h;
+        const x = c * cw + (cw - w) / 2;
+        const y = fy + fh * win.top;
+        if (x + w > clear.x0 && x < clear.x1 && y + h > clear.y0 && y < clear.y1) continue;
+
+        const lit = hash(c, r, 1) < CONFIG.lit;
+        const tY = y + h * 0.34; // transom
+        if (lit) {
+          d.lit += rect(x, y, w, h);
+          const kind = hash(c, r, 2);
+          if (kind < 0.4) {
+            // curtains drawn to the sides, gathered at the bottom
+            const cwid = w * (0.18 + hash(c, r, 3) * 0.12);
+            d.curtain += `M${r1(x)} ${r1(y)}h${r1(cwid)}q${r1(-cwid * 0.35)} ${r1(h * 0.55)} ${r1(cwid * 0.25)} ${r1(h)}h${r1(-cwid * 1.25)}Z`;
+            d.curtain += `M${r1(x + w)} ${r1(y)}h${r1(-cwid)}q${r1(cwid * 0.35)} ${r1(h * 0.55)} ${r1(-cwid * 0.25)} ${r1(h)}h${r1(cwid * 1.25)}Z`;
+          } else if (kind < 0.7) {
+            // blinds, half down
+            const down = h * (0.25 + hash(c, r, 4) * 0.45);
+            for (let k = 2; k < down; k += 2.5) d.blind += line(x, y + k, x + w, y + k);
+          } else {
+            // a table lamp on the sill: shade + stem + base
+            const lx = x + w * (0.25 + hash(c, r, 5) * 0.5);
+            const by = y + h;
+            const sw = w * 0.22;
+            d.lamp += `M${r1(lx - sw * 0.35)} ${r1(by - h * 0.42)}h${r1(sw * 0.7)}l${r1(sw * 0.15)} ${r1(h * 0.16)}h${r1(-sw)}Z`;
+            d.lamp += rect(lx - 0.6, by - h * 0.26, 1.2, h * 0.2);
+            d.lamp += rect(lx - sw * 0.25, by - h * 0.07, sw * 0.5, h * 0.07);
+          }
+          d.mullionLit += line(x + w / 2, y, x + w / 2, y + h) + line(x, tY, x + w, tY);
+        } else {
+          d.glass += rect(x, y, w, h);
+          // a soft reflection across the dark glass
+          if (hash(c, r, 6) < 0.6) d.shine += `M${r1(x + w * 0.15)} ${r1(y + h)}L${r1(x + w * 0.55)} ${r1(y)}h${r1(w * 0.16)}L${r1(x + w * 0.31)} ${r1(y + h)}Z`;
+          d.mullion += line(x + w / 2, y, x + w / 2, y + h) + line(x, tY, x + w, tY);
+        }
+        d.frame += rect(x, y, w, h);
+        d.sill += rect(x - w * 0.08, y + h, w * 1.16, Math.max(2, fh * 0.035));
+        d.frame += line(x - w * 0.04, y - fh * 0.05, x + w * 1.04, y - fh * 0.05); // lintel
+      }
+    }
+
+    // the main window: a bright edge around the opening and a sill
+    const t = m.inset;
+    d.mainFrame = pill(o.x, o.y, o.w, o.h);
+    d.mainSill = rect(o.x - t * 2.2, o.y + o.h + t * 0.6, o.w + t * 4.4, Math.max(4, t * 0.7));
+
+    for (const k in d) this.paths[k].setAttribute('d', d[k]);
+  }
+}
+
+const section = document.querySelector('.s-work');
+if (section) new GigsFacade(section);

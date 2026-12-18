@@ -43,3 +43,25 @@ a-skyline .a-skyline__walls{position:absolute;top:0;left:0;z-index:3;width:100%;
 .s-about.astro-am7g2yfn{--color-secondary: var(--color-building);color:var(--color-secondary)}
 .s-about.astro-am7g2yfn .s__awards.astro-am7g2yfn{background:repeating-linear-gradient(-45deg,transparent,transparent 1px,#141414 1.5px,#141414 2.5px,transparent 3px,#ff5114 11px)}
 .theme-contrasted .s-about.astro-am7g2yfn .s__awards.astro-am7g2yfn{background:repeating-linear-gradient(-45deg,transparent,transparent 1px,#141414 1.5px,#141414 2.5px,transparent 3px,#fff2ed 11px)}
+
+/* ── Gigs: building facade (gigs-facade.js) and the room inside (gigs-room.js) ── */
+.s-work.astro-doefkd43 .s__mask__path-outer.astro-doefkd43{fill:var(--color-building);stroke:none}
+.s-work.astro-doefkd43 .s__mask__path-inner.astro-doefkd43{fill:color-mix(in srgb,var(--color-building) 80%,var(--color-primary));stroke:var(--color-primary);stroke-opacity:.45}
+.s-work.astro-doefkd43 .s__mask__path-lines.astro-doefkd43{display:none}
+.s__facade__band{fill:none;stroke:var(--color-primary);stroke-opacity:.07;stroke-width:1}
+.s__facade__glass{fill:color-mix(in srgb,var(--color-building) 88%,var(--color-primary))}
+.s__facade__shine{fill:var(--color-primary);fill-opacity:.06}
+.s__facade__lit{fill:var(--color-primary);fill-opacity:.92}
+.s__facade__curtain{fill:var(--color-building);fill-opacity:.2}
+.s__facade__blind{fill:none;stroke:var(--color-building);stroke-opacity:.3;stroke-width:1}
+.s__facade__lamp{fill:var(--color-building);fill-opacity:.6}
+.s__facade__mullion{fill:none;stroke:var(--color-primary);stroke-opacity:.16;stroke-width:1}
+.s__facade__mullion-lit{fill:none;stroke:var(--color-building);stroke-opacity:.55;stroke-width:1.5}
+.s__facade__frame{fill:none;stroke:var(--color-primary);stroke-opacity:.32;stroke-width:1}
+.s__facade__sill{fill:var(--color-primary);fill-opacity:.3}
+.s__facade__main-frame{fill:none;stroke:var(--color-primary);stroke-opacity:.7;stroke-width:1.5}
+.s__facade__main-sill{fill:var(--color-primary);fill-opacity:.55}
+.s-work.astro-doefkd43 .s__canvas.astro-doefkd43{display:none}
+.s__room{position:absolute;top:0;left:0;z-index:1;display:block;width:100%;height:100%;pointer-events:none}
+/* the GIGS letters show through the window like a sign, and fade as you enter the room */
+.s-work.astro-doefkd43 .s__scene.astro-doefkd43 .s__scene__letter{opacity:calc(1 - var(--state) * 1.8)}
